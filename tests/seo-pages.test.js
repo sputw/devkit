@@ -35,7 +35,8 @@ test('generates unique crawlable pages with valid metadata, structured data, and
       const page = await readFile(path.join(tempDir, 'tools', tool.slug, 'index.html'), 'utf8')
       const canonical = `${siteOrigin}/tools/${tool.slug}`
       assert.ok(urls.includes(canonical), `Missing sitemap URL for ${tool.slug}`)
-      assert.ok(page.includes(`<title>${tool.name} | Free Online Developer Tool — DevKit</title>`))
+      const escapedName = tool.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      assert.ok(page.includes(`<title>${escapedName} | Free Online Developer Tool — DevKit</title>`))
       assert.ok(page.includes(`<link rel="canonical" href="${canonical}" />`))
       assert.ok(page.includes(`<meta property="og:url" content="${canonical}" />`))
       assert.ok(page.includes('<meta name="twitter:card" content="summary" />'))
