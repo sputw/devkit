@@ -89,7 +89,15 @@ function ToolWorkspace({ tool }) {
       }
       if (tool.id === 'json-diff') {
         const left=JSON.parse(input), right=JSON.parse(testText), changes=[];
-        const walk=(a,b,path='
+        const walk=(a,b,path='$')=>{
+          if (JSON.stringify(a) === JSON.stringify(b)) return;
+          if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+            for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) walk(a[key], b[key], path + '.' + key);
+          } else changes.push({path, before: a ?? null, after: b ?? null});
+        };
+        walk(left, right);
+        setOutput(JSON.stringify({different: changes.length > 0, changes}, null, 2));
+      }
         if (mode === 'to-date') {
           if (!/^\\d+(\\.\\d+)?$/.test(input.trim())) throw new Error('Enter a Unix timestamp in seconds or milliseconds.')
           const raw = Number(input.trim())
