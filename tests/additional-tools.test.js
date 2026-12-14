@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { additionalTools, runAdditionalTool } from '../src/additionalTools.js'
 
 test('registers 51 additional developer utilities with unique IDs', () => {
-  assert.equal(additionalTools.length, 51)
-  assert.equal(new Set(additionalTools.map(tool => tool.id)).size, 51)
+  assert.equal(additionalTools.length, 76)
+  assert.equal(new Set(additionalTools.map(tool => tool.id)).size, 76)
 })
 
 test('existing additional tools handle representative inputs', async () => {
@@ -31,3 +31,32 @@ test('API, security, SQL, networking, and code tools return useful output', asyn
   assert.ok((await runAdditionalTool('url-curl', 'https://example.com')).includes('curl -X GET'))
   assert.ok((await runAdditionalTool('fetch-snippet', 'GET https://example.com')).includes('fetch'))
 })
+
+test('new protocol, SQL, networking and code-generation tools',async()=>{
+ const nl=String.fromCharCode(10);
+ assert.ok((await runAdditionalTool('openapi-inspector','{"openapi":"3.0.3","info":{"title":"A","version":"1"},"paths":{"/x":{"get":{}}} }')).includes('"operationCount": 1'));
+ assert.ok((await runAdditionalTool('http-header-builder','Accept: application/json')).includes('Accept: application/json'));
+ assert.ok((await runAdditionalTool('cookie-parser','sid=abc; theme=dark')).includes('"theme"'));
+ assert.ok((await runAdditionalTool('set-cookie-inspector','sid=abc; HttpOnly; Secure')).includes('"httpOnly": true'));
+ assert.ok((await runAdditionalTool('oauth-scope-formatter','openid profile openid')).includes('openid profile'));
+ assert.ok((await runAdditionalTool('jwt-base64url','{"sub":"123"}')).length>5);
+ assert.ok((await runAdditionalTool('sql-placeholder','SELECT * FROM t WHERE a=? AND b=?')).includes('$2'));
+ assert.ok((await runAdditionalTool('sql-update','users'+nl+'{"name":"Ada"}'+nl+'id = ?')).includes('UPDATE users'));
+ assert.ok((await runAdditionalTool('sql-delete','users'+nl+'id = ?')).includes('DELETE FROM users'));
+ assert.ok((await runAdditionalTool('sql-select','users'+nl+'id,name')).includes('SELECT id, name'));
+ assert.ok((await runAdditionalTool('sql-type-mapper','{"id":1}')).includes('BIGINT'));
+ assert.ok((await runAdditionalTool('json-rust','{"id":1}')).includes('pub struct Root'));
+ assert.ok((await runAdditionalTool('json-swift','{"name":"Ada"}')).includes('Codable'));
+ assert.ok((await runAdditionalTool('json-dart','{"active":true}')).includes('class Root'));
+ assert.ok((await runAdditionalTool('json-ruby','{"id":1}')).includes('Struct.new'));
+ assert.ok((await runAdditionalTool('json-cpp','{"id":1}')).includes('struct Root'));
+ assert.ok((await runAdditionalTool('json-scala','{"id":1}')).includes('case class Root'));
+ assert.ok((await runAdditionalTool('json-elixir','{"id":1}')).includes('defmodule Root'));
+ assert.equal(await runAdditionalTool('regex-escape','a.b'),'a\\.b');
+ assert.ok((await runAdditionalTool('regex-js-literal','abc'+nl+'gi')).includes('/abc/gi'));
+ assert.ok((await runAdditionalTool('uuid-validator','550e8400-e29b-41d4-a716-446655440000')).includes('"version": 4'));
+ assert.ok((await runAdditionalTool('mac-formatter','a4:5e:60:12:34:56')).includes('a4:5e:60:12:34:56'));
+ assert.ok((await runAdditionalTool('ip-classifier','192.168.1.10')).includes('private'));
+ assert.ok((await runAdditionalTool('ipv6-compressor','2001:0db8:0000:0000:0000:ff00:0042:8329')).includes('2001:db8::ff00:42:8329'));
+ assert.ok((await runAdditionalTool('http-method-lookup','PATCH')).includes('partial modification'));
+});
