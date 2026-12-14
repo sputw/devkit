@@ -29,7 +29,7 @@ function ToolWorkspace({ tool }) {
   const [input, setInput] = useState(samples[tool.id])
   const [output, setOutput] = useState('')
   const [error, setError] = useState('')
-  const [mode, setMode] = useState('encode')
+  const [mode, setMode] = useState(tool.id === 'timestamp' ? 'to-date' : 'encode')
   const [copied, setCopied] = useState(false)
   const [testText, setTestText] = useState('Build with DevKit. Test your regex here.')
   const [flags, setFlags] = useState('gi')
