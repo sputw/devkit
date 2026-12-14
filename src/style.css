@@ -22,3 +22,5 @@
 @media(max-width:650px){.case-options{grid-template-columns:1fr}.mode-switch{overflow-x:auto;max-width:100%;padding-bottom:4px}.mode-switch button{white-space:nowrap;flex-shrink:0}.workspace-head{flex-wrap:wrap}.editor-top{min-height:44px}}
 
 .tool-example{margin:10px 0 18px;padding:16px 18px;overflow-x:auto;border:1px solid #29364a;border-radius:8px;background:#0e1725;color:#c6d3e7;font:12px/1.75 'DM Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.tool-example{white-space:pre-wrap;overflow-wrap:anywhere}
