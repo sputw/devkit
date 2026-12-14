@@ -78,7 +78,71 @@ case 'sql-update':{const p=input.split(/\r?\n/),table=(p.shift()||'').trim(),v=J
 case 'sql-delete':{const p=input.split(/\r?\n/),t=(p.shift()||'').trim(),w=p.join(' ').trim();if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(t)||!w)throw Error('Enter table name then WHERE clause on the next line.');return 'DELETE FROM '+t+' WHERE '+w+';'+String.fromCharCode(10)+'Review WHERE before execution.'}
 case 'sql-select':{const p=input.split(/\r?\n/),t=(p[0]||'').trim(),c=(p[1]||'*').split(',').map(x=>x.trim()),w=p.slice(2).join(' ').trim();if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(t)||c.some(x=>x!=='*'&&!/^[A-Za-z_][A-Za-z0-9_]*$/.test(x)))throw Error('Enter a simple table and column names.');return 'SELECT '+(c.join(', ')||'*')+' FROM '+t+(w?' WHERE '+w:'')+';'}
 case 'sql-type-mapper':{const o=JSON.parse(input);if(!o||Array.isArray(o)||typeof o!=='object')throw Error('Enter a JSON object.');return json(Object.entries(o).map(([column,v])=>({column,type:v===null?'TEXT':typeof v==='boolean'?'BOOLEAN':typeof v==='number'?(Number.isInteger(v)?'BIGINT':'DECIMAL(18,6)'):typeof v==='string'?(v.length>255?'TEXT':'VARCHAR(255)'): 'JSON'})))}
-case 'json-rust':case 'json-swift':case 'json-dart':case 'json-ruby':case 'json-cpp':case 'json-scala':case 'json-elixir':{const o=JSON.parse(input);if(!o||Array.isArray(o)||typeof o!=='object')throw Error('Enter a JSON object.');const e=Object.entries(o),nm=x=>String(x).replace(/[^A-Za-z0-9_]/g,'_'),kind=v=>v===null?'unknown':typeof v==='string'?'string':typeof v==='number'?(Number.isInteger(v)?'int':'num'):typeof v==='boolean'?'bool':Array.isArray(v)?'array':'object',maps={rust:{string:'String',int:'i64',num:'f64',bool:'bool',array:'serde_json::Value',object:'serde_json::Value',unknown:'serde_json::Value'},swift:{string:'String',int:'Int',num:'Double',bool:'Bool',array:'[Any]',object:'[String: Any]',unknown:'Any?'},dart:{string:'String',int:'int',num:'double',bool:'bool',array:'List<dynamic>',object:'Map<String, dynamic>',unknown:'dynamic'},cpp:{string:'std::string',int:'long long',num:'double',bool:'bool',array:'std::vector<nlohmann::json>',object:'std::map<std::string, nlohmann::json>',unknown:'nlohmann::json'},scala:{string:'String',int:'Long',num:'Double',bool:'Boolean',array:'List[Any]',object:'Map[String, Any]',unknown:'Any'},ruby:{string:'String',int:'Integer',num:'Float',bool:'Boolean',array:'Array',object:'Hash',unknown:'Object'}};const lang=id==='json-rust'?'rust':id==='json-swift'?'swift':id==='json-dart'?'dart':id==='json-cpp'?'cpp':id==='json-scala'?'scala':id==='json-ruby'?'ruby':'elixir';if(lang==='elixir')return 'defmodule Root do\n  defstruct ['+e.map(([k])=>':'+nm(k)).join(', ')+']\nend';if(lang==='ruby')return 'Root = Struct.new('+e.map(([k])=>':'+nm(k)).join(', ')+', keyword_init: true)';if(lang==='rust')return '#[derive(Debug, serde::Serialize, serde::Deserialize)] pub struct Root { '+e.map(([k,v])=>'pub '+nm(k)+': '+maps.rust[kind(v)]).join(', ')+' }';if(lang==='swift')return 'struct Root: Codable { '+e.map(([k,v])=>'let '+nm(k)+': '+maps.swift[kind(v)]).join('; ')+' }';if(lang==='dart')return 'class Root { '+e.map(([k,v])=>'final '+maps.dart[kind(v)]+' '+nm(k)+';').join(' ')+' }';if(lang==='cpp')return '#include <map>\n#include <string>\n#include <vector>\n#include <nlohmann/json.hpp>\nstruct Root { '+e.map(([k,v])=>maps.cpp[kind(v)]+' '+nm(k)+';').join(' ')+' };';return 'case class Root('+e.map(([k,v])=>nm(k)+': '+maps.scala[kind(v)]).join(', ')+')'}
+case 'json-rust':case 'json-swift':case 'json-dart':case 'json-ruby':case 'json-cpp':case 'json-scala':case 'json-elixir':{
+ const root=JSON.parse(input);
+ if(!root||Array.isArray(root)||typeof root!=='object')throw Error('Enter a JSON object.');
+ const lang=id.slice(5), reserved={
+  rust:new Set('as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while async await dyn'.split(' ')),
+  swift:new Set('associatedtype class deinit enum extension fileprivate func import init inout internal let open operator private protocol public rethrows static struct subscript typealias var break case continue default defer do else fallthrough for guard if repeat return switch where while as Any catch false is nil super self Self throw throws true try'.split(' ')),
+  dart:new Set('abstract as assert async await break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory false final finally for Function get hide if implements import in interface is late library mixin new null on operator part required rethrow return set show static super switch sync this throw true try typedef var void while with yield'.split(' ')),
+  ruby:new Set('alias and begin BEGIN break case class def defined do else elsif END end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield'.split(' ')),
+  cpp:new Set('alignas alignof and asm auto bool break case catch char class const constexpr continue decltype default delete do double else enum explicit export extern false float for friend goto if inline int long namespace new noexcept not nullptr operator or private protected public register reinterpret_cast return short signed sizeof static static_assert struct switch template this throw true try typedef typeid typename union unsigned using virtual void volatile wchar_t while'.split(' ')),
+  scala:new Set('abstract case catch class def do else extends false final finally for forSome if implicit import lazy match new null object override package private protected return sealed super this throw trait try true type val var while with yield'.split(' ')),
+  elixir:new Set('after and catch do else end false fn if in not or quote raise receive rescue true try unless unquote when'.split(' '))
+ };
+ const used=new Set();
+ const ident=(key,style='camel')=>{
+  let s=String(key).normalize('NFKD').replace(/[^A-Za-z0-9_]/g,'_');
+  if(!s||!/[A-Za-z_]/.test(s[0]))s='field_'+s;
+  if(style==='camel')s=s.replace(/_+([a-zA-Z0-9])/g,(_,c)=>c.toUpperCase());
+  if(style==='snake')s=s.replace(/[A-Z]/g,c=>'_'+c.toLowerCase()).replace(/^_+/,'');
+  if(reserved[lang]?.has(s))s+='_';
+  const base=s;let n=2;while(used.has(s))s=base+'_'+n++;
+  used.add(s);return s;
+ };
+ const kind=v=>v===null?'null':Array.isArray(v)?'array':typeof v==='object'?'object':typeof v==='number'?(Number.isInteger(v)?'int':'number'):typeof v;
+ const merge=(values)=>{
+  const types=[...new Set(values.map(kind))];
+  if(types.length===1)return types[0];
+  if(types.includes('null'))return 'nullable:'+merge(values.filter(v=>v!==null));
+  return 'mixed';
+ };
+ const typeOf=(v,target)=>{
+  const k=kind(v);
+  if(k==='null')return target==='rust'?'Option<serde_json::Value>':target==='scala'?'Option[Any]':target==='cpp'?'nlohmann::json':'dynamic';
+  if(k==='array'){
+   const vals=v.flat();const inner=vals.length?merge(vals):'mixed';
+   if(target==='rust')return 'Vec<'+(inner==='string'?'String':inner==='int'?'i64':inner==='number'?'f64':inner==='bool'?'bool':'serde_json::Value')+'>';
+   if(target==='scala')return 'List['+(inner==='string'?'String':inner==='int'?'Long':inner==='number'?'Double':inner==='bool'?'Boolean':'Any')+']';
+   if(target==='dart')return 'List<'+(inner==='string'?'String':inner==='int'?'int':inner==='number'?'double':inner==='bool'?'bool':'dynamic')+'>';
+   return target==='cpp'?'nlohmann::json':target==='swift'?'JSONValue':target==='ruby'?'Array':'list()';
+  }
+  if(k==='object')return target==='rust'?'serde_json::Value':target==='scala'?'Map[String, Any]':target==='dart'?'Map<String, dynamic>':target==='cpp'?'nlohmann::json':target==='swift'?'JSONValue':target==='ruby'?'Hash':'map()';
+  const primitive={string:{rust:'String',scala:'String',dart:'String',cpp:'std::string',swift:'String',ruby:'String',elixir:'String'},int:{rust:'i64',scala:'Long',dart:'int',cpp:'long long',swift:'Int',ruby:'Integer',elixir:'integer()'},number:{rust:'f64',scala:'Double',dart:'double',cpp:'double',swift:'Double',ruby:'Float',elixir:'float()'},boolean:{rust:'bool',scala:'Boolean',dart:'bool',cpp:'bool',swift:'Bool',ruby:'Boolean',elixir:'boolean()'}};
+  return primitive[k]?.[target]||'dynamic';
+ };
+ const fields=Object.entries(root).map(([key,value])=>({key,name:ident(key,lang==='json-ruby'||lang==='json-elixir'?'snake':'camel'),value}));
+ if(lang==='rust'){
+  return '#[derive(Debug, serde::Serialize, serde::Deserialize)]\\npub struct Root {\\n'+fields.map(({key,name,value})=>(name!==key?'    #[serde(rename = '+JSON.stringify(key)+')]\\n':'')+'    pub '+name+': '+typeOf(value,'rust')+',').join('\\n')+'\\n}';
+ }
+ if(lang==='swift'){
+   const keys=fields.map(({key,name})=>'        case '+name+' = '+JSON.stringify(key)).join('\\n');
+  return 'import Foundation\\n\\nenum JSONValue: Codable {\\n    case string(String), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null\\n    init(from decoder: Decoder) throws {\\n        let c = try decoder.singleValueContainer()\\n        if c.decodeNil() { self = .null }\\n        else if let v = try? c.decode(Bool.self) { self = .bool(v) }\\n        else if let v = try? c.decode(Double.self) { self = .number(v) }\\n        else if let v = try? c.decode(String.self) { self = .string(v) }\\n        else if let v = try? c.decode([String: JSONValue].self) { self = .object(v) }\\n        else if let v = try? c.decode([JSONValue].self) { self = .array(v) }\\n        else { throw DecodingError.dataCorruptedError(in: c, debugDescription: \"Unsupported JSON value\") }\\n    }\\n    func encode(to encoder: Encoder) throws {\\n        var c = encoder.singleValueContainer()\\n        switch self { case .string(let v): try c.encode(v); case .number(let v): try c.encode(v); case .bool(let v): try c.encode(v); case .object(let v): try c.encode(v); case .array(let v): try c.encode(v); case .null: try c.encodeNil() }\\n    }\\n}\\n\\nstruct Root: Codable {\\n'+fields.map(({name})=>'    let '+name+': JSONValue').join('\\n')+'\\n    enum CodingKeys: String, CodingKey {\\n'+keys+'\\n    }\\n}';
+ }
+ if(lang==='dart'){
+  return 'class Root {\\n'+fields.map(({name,value})=>'  final '+typeOf(value,'dart')+' '+name+';').join('\\n')+'\\n\\n  Root({'+fields.map(({name})=>'required this.'+name).join(', ')+'});\\n}';
+ }
+ if(lang==='cpp'){
+  return '#pragma once\\n#include <nlohmann/json.hpp>\\n\\nstruct Root {\\n'+fields.map(({name})=>'    nlohmann::json '+name+';').join('\\n')+'\\n};\\n';
+ }
+ if(lang==='scala'){
+  return 'case class Root(\\n'+fields.map(({name,value},i)=>'  '+name+': '+typeOf(value,'scala')+(i<fields.length-1?',':'')).join('\\n')+'\\n)';
+ }
+ if(lang==='ruby'){
+  return 'Root = Struct.new(\\n'+fields.map(({name})=>'  :'+name).join(',\\n')+',\\n  keyword_init: true\\n)';
+ }
+ return 'defmodule Root do\\n  defstruct ['+fields.map(({name})=>':'+name).join(', ')+']\\nend';
+}
 case 'regex-escape':return Array.from(input).map(c=>'.+*?^$(){}|[]\\'.includes(c)?'\\'+c:c).join('')
 case 'regex-js-literal':{const p=input.split(/\r?\n/),f=p[1]||'';if(!/^[dgimsuvy]*$/.test(f)||new Set(f).size!==f.length||f.includes('u')&&f.includes('v'))throw Error('Invalid or duplicate JavaScript regex flags.');return '/'+(p[0]||'').replaceAll('/','\\/')+'/'+f}
 case 'uuid-validator':{const m=input.trim().match(/^([0-9a-f]{8})-([0-9a-f]{4})-([1-8])[0-9a-f]{3}-([89ab])[0-9a-f]{3}-([0-9a-f]{12})$/i);if(!m)throw Error('Invalid UUID format or unsupported version.');return json({valid:true,uuid:input.trim().toLowerCase(),version:Number(m[3]),variant:'RFC 4122'})}

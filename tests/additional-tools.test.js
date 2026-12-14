@@ -75,3 +75,37 @@ test('SQL placeholder conversion ignores literals, identifiers, and comments', a
  await assert.rejects(runAdditionalTool('sql-placeholder', "SELECT '?' -- ?"), /No question-mark placeholders/);
  await assert.rejects(runAdditionalTool('sql-placeholder', "SELECT 'unfinished ?"), /Unterminated SQL/);
 });
+
+test('JSON language converters handle nested, nullable, and awkward JSON fields', async () => {
+ const sample = JSON.stringify({
+  'user-id': 7,
+  'class': 'engineer',
+  'profile data': { active: true, tags: ['api', 'backend'], scores: [1, 2.5] },
+  'items-list': [{ id: 1 }, { id: 2 }],
+  optional: null,
+  'foo-bar': 'first',
+  foo_bar: 'second'
+ });
+ const rust = await runAdditionalTool('json-rust', sample);
+ assert.match(rust, /serde_json::Value/);
+ assert.match(rust, /Option<serde_json::Value>/);
+ assert.match(rust, /serde\(rename = "user-id"\)/);
+ const swift = await runAdditionalTool('json-swift', sample);
+ assert.match(swift, /enum JSONValue: Codable/);
+ assert.match(swift, /case profileData = "profile data"/);
+ assert.doesNotMatch(swift, /\[Any\]|\[String: Any\]|Any\?/);
+ const dart = await runAdditionalTool('json-dart', sample);
+ assert.match(dart, /Root\(\{required this\.userId/);
+ assert.match(dart, /Map<String, dynamic>/);
+ const cpp = await runAdditionalTool('json-cpp', sample);
+ assert.match(cpp, /nlohmann::json profileData/);
+ const scala = await runAdditionalTool('json-scala', sample);
+ assert.match(scala, /Map\[String, Any\]/);
+ assert.match(scala, /List\[/);
+ const ruby = await runAdditionalTool('json-ruby', sample);
+ assert.match(ruby, /keyword_init: true/);
+ assert.match(ruby, /foo_bar_2/);
+ const elixir = await runAdditionalTool('json-elixir', sample);
+ assert.match(elixir, /defstruct/);
+ assert.match(elixir, /foo_bar_2/);
+});
