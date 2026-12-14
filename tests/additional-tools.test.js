@@ -49,7 +49,9 @@ test('new protocol, SQL, networking and code-generation tools',async()=>{
  assert.ok((await runAdditionalTool('json-swift','{"name":"Ada"}')).includes('Codable'));
  assert.ok((await runAdditionalTool('json-dart','{"active":true}')).includes('class Root'));
  assert.ok((await runAdditionalTool('json-ruby','{"id":1}')).includes('Struct.new'));
- assert.ok((await runAdditionalTool('json-cpp','{"id":1}')).includes('struct Root'));
+ assert.ok((await runAdditionalTool('json-cpp','{"id":1,"meta":{"ok":true},"tags":["a"]}')).includes('nlohmann::json'));
+ assert.ok((await runAdditionalTool('json-swift','{"tags":["a"]}')).includes('[Any]'));
+ assert.ok((await runAdditionalTool('json-scala','{"tags":["a"]}')).includes('List[Any]'));
  assert.ok((await runAdditionalTool('json-scala','{"id":1}')).includes('case class Root'));
  assert.ok((await runAdditionalTool('json-elixir','{"id":1}')).includes('defmodule Root'));
  assert.equal(await runAdditionalTool('regex-escape','a.b'),'a\\.b');

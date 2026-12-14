@@ -10,6 +10,8 @@ test('defines unique, complete SEO metadata for every published tool', () => {
   assert.equal(slugs.length, 98)
   assert.equal(new Set(slugs).size, slugs.length)
   assert.ok(toolPages.every(tool => tool.name && tool.description.length >= 60))
+  const recentSlugs = ['openapi-inspector','http-header-builder','cookie-parser','set-cookie-inspector','oauth-scope-formatter','jwt-base64url','jwt-expiry','sql-placeholder','sql-update','sql-delete','sql-select','sql-type-mapper','json-rust','json-swift','json-dart','json-ruby','json-cpp','json-scala','json-elixir','regex-escape','regex-js-literal','uuid-validator','mac-formatter','ip-classifier','ipv6-compressor','http-method-lookup']
+  assert.ok(toolPages.filter(tool => recentSlugs.includes(tool.slug)).every(tool => !tool.description.endsWith('This free browser-based utility runs locally in your browser.')))
   assert.equal(validateToolPages(), true)
 })
 
