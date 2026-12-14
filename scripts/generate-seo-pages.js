@@ -77,7 +77,6 @@ export const toolPages = [
   ['url-curl', 'URL to cURL Generator', 'Generate a basic cURL command from an HTTP URL. This free browser-based developer utility helps with everyday development tasks.'],
   ['fetch-snippet', 'Fetch Code Generator', 'Generate JavaScript fetch request code from a URL and method. This free browser-based developer utility helps with everyday development tasks.'],
   ['webhook-payload', 'Webhook Payload Builder', 'Build a sample JSON webhook envelope. This free browser-based developer utility helps with everyday development tasks.'],
-,
   ['openapi-inspector', 'OpenAPI Spec Inspector', 'Inspect OpenAPI JSON structure and summarize paths and operations. This free browser-based utility runs locally in your browser.'],
   ['http-header-builder', 'HTTP Header Builder', 'Build a formatted HTTP header block from key-value lines. This free browser-based utility runs locally in your browser.'],
   ['cookie-parser', 'Cookie Header Parser', 'Parse a Cookie request header into individual name-value pairs. This free browser-based utility runs locally in your browser.'],
