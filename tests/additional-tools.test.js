@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { additionalTools, runAdditionalTool } from '../src/additionalTools.js'
 
-test('registers 51 additional developer utilities with unique IDs', () => {
+test('registers 77 additional developer utilities with unique IDs', () => {
   assert.equal(additionalTools.length, 77)
   assert.equal(new Set(additionalTools.map(tool => tool.id)).size, 77)
 })
@@ -59,4 +59,15 @@ test('new protocol, SQL, networking and code-generation tools',async()=>{
  assert.ok((await runAdditionalTool('ip-classifier','192.168.1.10')).includes('private'));
  assert.ok((await runAdditionalTool('ipv6-compressor','2001:0db8:0000:0000:0000:ff00:0042:8329')).includes('2001:db8::ff00:42:8329'));
  assert.ok((await runAdditionalTool('http-method-lookup','PATCH')).includes('partial modification'));
+});
+
+test('SQL placeholder conversion ignores literals, identifiers, and comments', async () => {
+ const sql = "SELECT '?', \"?\", `?`, [ ? ], $$?$$, $tag$?$tag$, value FROM t WHERE a = ? AND b = '?' -- ?\n/* ? */ AND c = ?";
+ const result = JSON.parse(await runAdditionalTool('sql-placeholder', sql));
+ assert.equal(result.parameterCount, 2);
+ assert.match(result.query, /a = \$1/);
+ assert.match(result.query, /c = \$2/);
+ assert.match(result.query, /'\?'[\s\S]*-- \?[\s\S]*\/\* \? \*\//);
+ assert.throws(() => runAdditionalTool('sql-placeholder', "SELECT '?' -- ?"), /No question-mark placeholders/);
+ assert.throws(() => runAdditionalTool('sql-placeholder', "SELECT 'unfinished ?"), /Unterminated SQL/);
 });
