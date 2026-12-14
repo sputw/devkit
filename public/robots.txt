@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://devkit-ia7d.netlify.app/sitemap.xml
