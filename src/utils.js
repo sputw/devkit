@@ -46,7 +46,7 @@ export function runRegexInWorker(pattern, flags, testText, timeoutMs = 1000) {
 }
 
 export function parseCsv(source) {
-  const text = source.replace(/^\\uFEFF/, '')
+  const text = source.replace(/^\uFEFF/, '')
   const rows = []
   let row = [], cell = '', state = 'start'
   for (let i = 0; i < text.length; i += 1) {

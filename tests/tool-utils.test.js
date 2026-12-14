@@ -3,26 +3,26 @@ import assert from 'node:assert/strict'
 import { parseCsv, csvToObjects, compareJson, validateRegexInputs } from '../src/utils.js'
 
 test('parses quoted CSV fields, escaped quotes, embedded newlines, CRLF and BOM', () => {
-  const rows = parseCsv('\\uFEFFname,note,city\\r\\nAda,"said ""hello""",London\\r\\nLinus,"line one\\r\\nline two",Helsinki\\r\\n')
+  const rows = parseCsv('\uFEFFname,note,city\r\nAda,"said ""hello""",London\r\nLinus,"line one\r\nline two",Helsinki\r\n')
   assert.deepEqual(rows, [
     ['name', 'note', 'city'],
     ['Ada', 'said "hello"', 'London'],
-    ['Linus', 'line one\\r\\nline two', 'Helsinki'],
+    ['Linus', 'line one\r\nline two', 'Helsinki'],
   ])
-  assert.deepEqual(csvToObjects(rows)[1], { name: 'Linus', note: 'line one\\r\\nline two', city: 'Helsinki' })
+  assert.deepEqual(csvToObjects(rows)[1], { name: 'Linus', note: 'line one\r\nline two', city: 'Helsinki' })
 })
 
 test('rejects malformed CSV quoting and invalid headers/rows', () => {
-  assert.throws(() => parseCsv('name,note\\nAda,"unfinished'), /unclosed quoted field/)
-  assert.throws(() => parseCsv('name,note\\nAda,ab"cd'), /Unexpected quote/)
-  assert.throws(() => parseCsv('name,note\\nAda,"ok"x'), /after a quoted field/)
+  assert.throws(() => parseCsv('name,note\nAda,"unfinished'), /unclosed quoted field/)
+  assert.throws(() => parseCsv('name,note\nAda,ab"cd'), /Unexpected quote/)
+  assert.throws(() => parseCsv('name,note\nAda,"ok"x'), /after a quoted field/)
   assert.throws(() => csvToObjects([['name', 'name'], ['Ada', 'A']]), /duplicate/)
   assert.throws(() => csvToObjects([['name', ''], ['Ada', 'A']]), /empty/)
   assert.throws(() => csvToObjects([['name'], ['Ada', 'extra']]), /more values/)
 })
 
 test('handles blank rows, empty values and missing trailing CSV values', () => {
-  const rows = parseCsv('name,role\\r\\n\\r\\nAda,Engineer\\r\\nLinus,\\r\\n')
+  const rows = parseCsv('name,role\r\n\r\nAda,Engineer\r\nLinus,\r\n')
   assert.deepEqual(csvToObjects(rows), [{ name: 'Ada', role: 'Engineer' }, { name: 'Linus', role: '' }])
 })
 
@@ -48,7 +48,7 @@ test('distinguishes JSON types and handles equal structures', () => {
 })
 
 test('validates regex size, flags and duplicate flags before worker execution', () => {
-  assert.doesNotThrow(() => validateRegexInputs('\\w+', 'gi', 'developer'))
+  assert.doesNotThrow(() => validateRegexInputs('\w+', 'gi', 'developer'))
   assert.throws(() => validateRegexInputs('x'.repeat(501), '', ''), /too long/)
   assert.throws(() => validateRegexInputs('x', 'gg', ''), /non-duplicate/)
   assert.throws(() => validateRegexInputs('x', 'uv', ''), /cannot be used together/)
