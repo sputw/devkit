@@ -185,3 +185,45 @@ test('remaining JSON converters generate named nested models and object-array it
  ];
  for(const [id,...needles] of checks){const output=await runAdditionalTool(id,sample);for(const needle of needles)assert.ok(output.includes(needle),id+' should include '+needle);}
 });
+
+
+test('JSON converters keep generated field names unique and avoid language keywords', async () => {
+ const sample=JSON.stringify({
+  'foo-bar':1,
+  foo_bar:2,
+  class:'keyword',
+  profile:{'foo-bar':true,foo_bar:false,class:'nested'},
+  records:[{age:21,name:'Ada'},{name:'Linus'}]
+ });
+ const checks=[
+  ['json-go','Foo_bar','Foo_bar_2'],
+  ['json-python','foo_bar','foo_bar_2'],
+  ['json-java','foo_bar','foo_bar_2'],
+  ['json-csharp','Foo_bar','Foo_bar_2'],
+  ['json-kotlin','foo_bar','foo_bar_2'],
+  ['json-php','foo_bar','foo_bar_2']
+ ];
+ for(const [id,first,second] of checks){
+  const output=await runAdditionalTool(id,sample);
+  assert.ok(output.includes(first),id+' should retain a safe field identifier');
+  assert.ok(output.includes(second),id+' should disambiguate colliding identifiers');
+  assert.ok(output.includes('class_'),id+' should escape a reserved field name');
+ }
+ const python=await runAdditionalTool('json-python',sample);
+ assert.ok(python.indexOf('name: str')<python.indexOf('age: int | None'), 'Python dataclass required fields must precede defaulted optional fields');
+});
+
+test('remaining JSON converters infer optional fields across object-array samples', async () => {
+ const sample=JSON.stringify({records:[{age:21,name:'Ada'},{name:'Linus'}]});
+ const cases=[
+  ['json-rust','Option<i64>','serde(default)'],
+  ['json-swift','age: Int?','name: String'],
+  ['json-dart','int? age','this.age'],
+  ['json-scala','age: Option[Long]','name: String']
+ ];
+ for(const [id,optional,marker] of cases){
+  const output=await runAdditionalTool(id,sample);
+  assert.ok(output.includes(optional),id+' should mark fields missing from sample records as optional');
+  assert.ok(output.includes(marker),id+' should retain the required model field or default behavior');
+ }
+});
