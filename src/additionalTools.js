@@ -195,26 +195,26 @@ case 'json-rust':case 'json-swift':case 'json-dart':case 'json-ruby':case 'json-
  const declarations=[], usedTypes=new Set();
  const uniqueType=base=>{let name=base,n=2;while(usedTypes.has(name))name=base+n++;usedTypes.add(name);return name;};
  const mergeObjects=values=>{const out={};for(const value of values)if(value&&typeof value==='object'&&!Array.isArray(value))for(const [k,v] of Object.entries(value)){(out[k]??=[]).push(v)}return out;};
- const build=(object,typeName)=>{
-  const name=uniqueType(typeName), entries=mergeObjects([object]);
+ const build=(objects,typeName)=>{
+  const name=uniqueType(typeName), entries=mergeObjects(objects);
   const fields=[];
   for(const [key,values] of Object.entries(entries)){
    const nonNull=values.filter(v=>v!==null), sample=nonNull[0], allNull=!nonNull.length;
    let childType=null, array=false, nullable=values.some(v=>v===null);
    if(!allNull&&sample&&typeof sample==='object'&&!Array.isArray(sample)){
-    childType=build(sample,pascal(key));
+    childType=build([sample],pascal(key));
    } else if(!allNull&&Array.isArray(sample)){
     array=true;
     const items=sample;
     const objects=items.filter(v=>v&&typeof v==='object'&&!Array.isArray(v));
-    if(objects.length)childType=build(mergeObjects(objects),pascal(key.replace(/s$/i,'')));
+    if(objects.length)childType=build(objects,pascal(key.replace(/s$/i,'')));
    }
    const kinds=new Set(nonNull.map(kind));
    fields.push({key,name:fieldName(key,lang==='ruby'||lang==='elixir'?'snake':'camel'),values,sample,nullable,allNull,childType,array,mixed:kinds.size>1});
   }
   const node={name,fields};declarations.push(node);return name;
  };
- build(root,'Root');
+ build([root],'Root');
  const typeOf=f=>{
   if(f.allNull)return lang==='swift'?'JSONValue?':lang==='rust'?'Option<serde_json::Value>':lang==='scala'?'Option[Any]':lang==='cpp'?'nlohmann::json':'dynamic';
   const base=f.childType||(f.array?'':primitive[kind(f.sample)]?.[lang]||({rust:'serde_json::Value',swift:'JSONValue',dart:'dynamic',cpp:'nlohmann::json',scala:'Any',ruby:'Object',elixir:'term()'}[lang]));
