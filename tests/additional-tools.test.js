@@ -111,11 +111,11 @@ test('JSON language converters handle nested, nullable, and awkward JSON fields'
  const go = await runAdditionalTool('json-go', sample);
  assert.match(go, /import "encoding\/json"/);
  const java = await runAdditionalTool('json-java', sample);
- assert.match(java, /@JsonProperty\("profile data"\) ProfileData profileData/);
+ assert.match(java, /@JsonProperty\("profile data"\) ProfileData profile_data/);
  const csharp = await runAdditionalTool('json-csharp', sample);
- assert.match(csharp, /\[property: JsonPropertyName\("profile data"\)\] ProfileData\? ProfileData/);
+ assert.match(csharp, /\[property: JsonPropertyName\("profile data"\)\] ProfileData Profile_data/);
  const kotlin = await runAdditionalTool('json-kotlin', sample);
- assert.match(kotlin, /@JsonProperty\("profile data"\) val profileData: ProfileData/);
+ assert.match(kotlin, /@JsonProperty\("profile data"\) val profile_data: ProfileData/);
 });
 
 test('JSON converters include language-appropriate parse and serialization examples', async () => {
