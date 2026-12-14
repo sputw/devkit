@@ -35,7 +35,7 @@ test('API, security, SQL, networking, and code tools return useful output', asyn
 test('new protocol, SQL, networking and code-generation tools',async()=>{
  const nl=String.fromCharCode(10);
  assert.ok((await runAdditionalTool('openapi-inspector','{"openapi":"3.0.3","info":{"title":"A","version":"1"},"paths":{"/x":{"get":{}}} }')).includes('"operationCount": 1'));
- assert.equal(await runAdditionalTool('http-header-builder','Set-Cookie: a=1\nSet-Cookie: b=2\nAccept: application/json'),'Set-Cookie: a=1\\nSet-Cookie: b=2\\nAccept: application/json');
+ assert.equal(await runAdditionalTool('http-header-builder','Set-Cookie: a=1\nSet-Cookie: b=2\nAccept: application/json'),'Set-Cookie: a=1\nSet-Cookie: b=2\nAccept: application/json');
  await assert.rejects(runAdditionalTool('http-header-builder','X-Test: bad\u0000value'), /control characters/);
  await assert.rejects(runAdditionalTool('http-header-builder',''), /at least one header/);
  assert.ok((await runAdditionalTool('cookie-parser','sid=abc; theme=dark')).includes('"theme"'));
