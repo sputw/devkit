@@ -24,12 +24,12 @@ function convertSqlPlaceholders(sql){
   if(state==='single'||state==='double'||state==='backtick'){
    out+=c;
    const quote=state==='single'?"'":state==='double'?'"':String.fromCharCode(96);
-   if(c==='\\'&&i+1<sql.length){out+=sql[++i];continue}
+   if(c==='\\\\'&&i+1<sql.length){out+=sql[++i];continue}
    if(c===quote){if(n===quote){out+=sql[++i]}else state='normal'}
    continue;
   }
   if(state==='bracket'){out+=c;if(c===']'){if(n===']')out+=sql[++i];else state='normal'}continue}
-  if(state==='line'){out+=c;if(c==='\n'||c==='\r')state='normal';continue}
+  if(state==='line'){out+=c;if(c==='\\n'||c==='\\r')state='normal';continue}
   if(state==='block'){out+=c;if(c==='*'&&n==='/'){out+=sql[++i];state='normal'}continue}
   if(state==='dollar'){if(sql.startsWith(dollarTag,i)){out+=dollarTag;i+=dollarTag.length-1;state='normal'}else out+=c;continue}
   if(c==="'"||c==='"'||c===String.fromCharCode(96)){state=c==="'"?'single':c==='"'?'double':'backtick';out+=c;continue}
@@ -82,7 +82,7 @@ case 'ipv6-compressor':{const s=input.trim().toLowerCase();if(!s.includes(':')||
 case 'http-method-lookup':{const m={GET:'Retrieve a representation; safe and idempotent.',HEAD:'Like GET without a response body.',POST:'Submit data; not generally idempotent.',PUT:'Create or replace a resource; idempotent.',PATCH:'Apply a partial modification.',DELETE:'Remove a resource; idempotent.',OPTIONS:'Discover communication options.',TRACE:'Diagnostic loopback method; commonly disabled.'},k=input.trim().toUpperCase();if(!m[k])throw Error('Unknown common HTTP method.');return json({method:k,description:m[k]})}
 default:throw Error('Unknown utility')}
 }
-){const m=sql.slice(i).match(/^\$[A-Za-z_][A-Za-z0-9_]*\$|^\$\$/);if(m){dollarTag=m[0];state='dollar';out+=dollarTag;i+=dollarTag.length-1;continue}}
+){const m=sql.slice(i).match(/^\\$[A-Za-z_][A-Za-z0-9_]*\\$|^\\$\\$/);if(m){dollarTag=m[0];state='dollar';out+=dollarTag;i+=dollarTag.length-1;continue}}
   if(c==='?')out+='(id,input,extra=''){
  switch(id){
  case 'xml-format':case 'html-format':case 'html-minify':{const xml=id==='xml-format',doc=new DOMParser().parseFromString(input,xml?'application/xml':'text/html');if(xml&&doc.querySelector('parsererror'))throw Error('Invalid XML. Check nesting and quoted attributes.');if(id==='html-minify'){const w=doc.createTreeWalker(doc.body,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);for(const n of nodes)if(!n.parentElement?.closest('pre,textarea,script,style'))n.nodeValue=n.nodeValue.replace(/\s+/g,' ').trim();return doc.body.innerHTML.replace(/>\s+</g,'><').trim()}const m=xml?new XMLSerializer().serializeToString(doc):doc.body.innerHTML;let depth=0;return m.replace(/>\s*</g,'><').replace(/></g,'>\n<').split('\n').map(line=>{const s=line.trim();if(/^<\//.test(s))depth=Math.max(0,depth-1);const o='  '.repeat(depth)+s;if(/^<[^!?/][^>]*>$/.test(s)&&!s.endsWith('/>')&&!/<[^>]+>[^<]+<\//.test(s))depth++;return o}).join('\n')}
