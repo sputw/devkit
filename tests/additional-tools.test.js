@@ -109,3 +109,29 @@ test('JSON language converters handle nested, nullable, and awkward JSON fields'
  assert.match(elixir, /defstruct/);
  assert.match(elixir, /foo_bar_2/);
 });
+
+test('JSON converters include language-appropriate parse and serialization examples', async () => {
+ const sample = '{"id":7,"name":"Ada","active":true}';
+ const checks = [
+  ['json-typescript', 'JSON.parse(jsonText)', 'JSON.stringify(value'],
+  ['json-go', 'json.Unmarshal', 'json.MarshalIndent'],
+  ['json-python', 'json.loads(json_text)', 'json.dumps'],
+  ['json-java', 'mapper.readValue', 'writeValueAsString'],
+  ['json-csharp', 'JsonSerializer.Deserialize', 'JsonSerializer.Serialize'],
+  ['json-kotlin', 'mapper.readValue', 'writeValueAsString'],
+  ['json-php', 'json_decode', 'json_encode'],
+  ['json-zod', 'RootSchema.parse', 'JSON.stringify'],
+  ['json-rust', 'serde_json::from_str', 'serde_json::to_string_pretty'],
+  ['json-swift', 'JSONDecoder().decode', 'JSONEncoder().encode'],
+  ['json-dart', 'jsonDecode(jsonText)', 'JsonEncoder.withIndent'],
+  ['json-ruby', 'JSON.parse', 'JSON.pretty_generate'],
+  ['json-cpp', 'nlohmann::json::parse', '.dump(2)'],
+  ['json-scala', 'mapper.readValue', 'writeValueAsString'],
+  ['json-elixir', 'Jason.decode', 'Jason.encode']
+ ];
+ for (const [id, parse, serialize] of checks) {
+  const output = await runAdditionalTool(id, sample);
+  assert.ok(output.includes(parse), id + ' should include a parsing example');
+  assert.ok(output.includes(serialize), id + ' should include a serialization example');
+ }
+});
