@@ -171,7 +171,8 @@ case 'sql-type-mapper':{const o=JSON.parse(input);if(!o||Array.isArray(o)||typeo
 case 'json-rust':case 'json-swift':case 'json-dart':case 'json-ruby':case 'json-cpp':case 'json-scala':case 'json-elixir':{
  const root=JSON.parse(input);
  if(!root||Array.isArray(root)||typeof root!=='object')throw Error('Enter a JSON object.');
- const lang=id.slice(5), reserved={
+ const lang=id.slice(5);
+ const reserved={
   rust:new Set('as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while async await dyn'.split(' ')),
   swift:new Set('associatedtype class deinit enum extension fileprivate func import init inout internal let open operator private protocol public rethrows static struct subscript typealias var break case continue default defer do else fallthrough for guard if repeat return switch where while as Any catch false is nil super self Self throw throws true try'.split(' ')),
   dart:new Set('abstract as assert async await break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory false final finally for Function get hide if implements import in interface is late library mixin new null on operator part required rethrow return set show static super switch sync this throw true try typedef var void while with yield'.split(' ')),
@@ -180,58 +181,65 @@ case 'json-rust':case 'json-swift':case 'json-dart':case 'json-ruby':case 'json-
   scala:new Set('abstract case catch class def do else extends false final finally for forSome if implicit import lazy match new null object override package private protected return sealed super this throw trait try true type val var while with yield'.split(' ')),
   elixir:new Set('after and catch do else end false fn if in not or quote raise receive rescue true try unless unquote when'.split(' '))
  };
- const used=new Set();
- const ident=(key,style='camel')=>{
+ const pascal=s=>String(s).normalize('NFKD').replace(/[^A-Za-z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean).map(x=>x[0].toUpperCase()+x.slice(1)).join('')||'Nested';
+ const fieldName=(key,style)=>{
   let s=String(key).normalize('NFKD').replace(/[^A-Za-z0-9_]/g,'_');
   if(!s||!/[A-Za-z_]/.test(s[0]))s='field_'+s;
   if(style==='camel')s=s.replace(/_+([a-zA-Z0-9])/g,(_,c)=>c.toUpperCase());
   if(style==='snake')s=s.replace(/[A-Z]/g,c=>'_'+c.toLowerCase()).replace(/^_+/,'');
   if(reserved[lang]?.has(s))s+='_';
-  const base=s;let n=2;while(used.has(s))s=base+'_'+n++;
-  used.add(s);return s;
+  return s;
  };
  const kind=v=>v===null?'null':Array.isArray(v)?'array':typeof v==='object'?'object':typeof v==='number'?(Number.isInteger(v)?'int':'number'):typeof v;
- const merge=(values)=>{
-  const types=[...new Set(values.map(kind))];
-  if(types.length===1)return types[0];
-  if(types.includes('null'))return 'nullable:'+merge(values.filter(v=>v!==null));
-  return 'mixed';
- };
- const typeOf=(v,target)=>{
-  const k=kind(v);
-  if(k==='null')return target==='rust'?'Option<serde_json::Value>':target==='scala'?'Option[Any]':target==='cpp'?'nlohmann::json':'dynamic';
-  if(k==='array'){
-   const vals=v.flat();const inner=vals.length?merge(vals):'mixed';
-   if(target==='rust')return 'Vec<'+(inner==='string'?'String':inner==='int'?'i64':inner==='number'?'f64':inner==='bool'?'bool':'serde_json::Value')+'>';
-   if(target==='scala')return 'List['+(inner==='string'?'String':inner==='int'?'Long':inner==='number'?'Double':inner==='bool'?'Boolean':'Any')+']';
-   if(target==='dart')return 'List<'+(inner==='string'?'String':inner==='int'?'int':inner==='number'?'double':inner==='bool'?'bool':'dynamic')+'>';
-   return target==='cpp'?'nlohmann::json':target==='swift'?'JSONValue':target==='ruby'?'Array':'list()';
+ const primitive={string:{rust:'String',swift:'String',dart:'String',cpp:'std::string',scala:'String',ruby:'String',elixir:'String'},int:{rust:'i64',swift:'Int',dart:'int',cpp:'long long',scala:'Long',ruby:'Integer',elixir:'integer()'},number:{rust:'f64',swift:'Double',dart:'double',cpp:'double',scala:'Double',ruby:'Float',elixir:'float()'},boolean:{rust:'bool',swift:'Bool',dart:'bool',cpp:'bool',scala:'Boolean',ruby:'Boolean',elixir:'boolean()'}};
+ const declarations=[], usedTypes=new Set();
+ const uniqueType=base=>{let name=base,n=2;while(usedTypes.has(name))name=base+n++;usedTypes.add(name);return name;};
+ const mergeObjects=values=>{const out={};for(const value of values)if(value&&typeof value==='object'&&!Array.isArray(value))for(const [k,v] of Object.entries(value)){(out[k]??=[]).push(v)}return out;};
+ const build=(object,typeName)=>{
+  const name=uniqueType(typeName), entries=mergeObjects([object]);
+  const fields=[];
+  for(const [key,values] of Object.entries(entries)){
+   const nonNull=values.filter(v=>v!==null), sample=nonNull[0], allNull=!nonNull.length;
+   let childType=null, array=false, nullable=values.some(v=>v===null);
+   if(!allNull&&sample&&typeof sample==='object'&&!Array.isArray(sample)){
+    childType=build(sample,pascal(key));
+   } else if(!allNull&&Array.isArray(sample)){
+    array=true;
+    const items=sample;
+    const objects=items.filter(v=>v&&typeof v==='object'&&!Array.isArray(v));
+    if(objects.length)childType=build(mergeObjects(objects),pascal(key.replace(/s$/i,'')));
+   }
+   const kinds=new Set(nonNull.map(kind));
+   fields.push({key,name:fieldName(key,lang==='ruby'||lang==='elixir'?'snake':'camel'),values,sample,nullable,allNull,childType,array,mixed:kinds.size>1});
   }
-  if(k==='object')return target==='rust'?'serde_json::Value':target==='scala'?'Map[String, Any]':target==='dart'?'Map<String, dynamic>':target==='cpp'?'nlohmann::json':target==='swift'?'JSONValue':target==='ruby'?'Hash':'map()';
-  const primitive={string:{rust:'String',scala:'String',dart:'String',cpp:'std::string',swift:'String',ruby:'String',elixir:'String'},int:{rust:'i64',scala:'Long',dart:'int',cpp:'long long',swift:'Int',ruby:'Integer',elixir:'integer()'},number:{rust:'f64',scala:'Double',dart:'double',cpp:'double',swift:'Double',ruby:'Float',elixir:'float()'},boolean:{rust:'bool',scala:'Boolean',dart:'bool',cpp:'bool',swift:'Bool',ruby:'Boolean',elixir:'boolean()'}};
-  return primitive[k]?.[target]||'dynamic';
+  const node={name,fields};declarations.push(node);return name;
  };
- const fields=Object.entries(root).map(([key,value])=>({key,name:ident(key,lang==='ruby'||lang==='elixir'?'snake':'camel'),value}));
+ build(root,'Root');
+ const typeOf=f=>{
+  if(f.allNull)return lang==='swift'?'JSONValue?':lang==='rust'?'Option<serde_json::Value>':lang==='scala'?'Option[Any]':lang==='cpp'?'nlohmann::json':'dynamic';
+  const base=f.childType||(f.array?'':primitive[kind(f.sample)]?.[lang]||({rust:'serde_json::Value',swift:'JSONValue',dart:'dynamic',cpp:'nlohmann::json',scala:'Any',ruby:'Object',elixir:'term()'}[lang]));
+  let t=base;
+  if(f.array){
+   if(f.childType)t=({rust:'Vec<'+base+'>',swift:'['+base+']',dart:'List<'+base+'>',cpp:'std::vector<'+base+'>',scala:'List['+base+']',ruby:'Array',elixir:'list()'}[lang]);
+   else {const item=f.sample.find(v=>v!==null);const k=item===undefined?'mixed':kind(item);const p=primitive[k]?.[lang];t=({rust:'Vec<'+(p||'serde_json::Value')+'>',swift:'['+(p||'JSONValue')+']',dart:'List<'+(p||'dynamic')+'>',cpp:'std::vector<'+(p||'nlohmann::json')+'>',scala:'List['+(p||'Any')+']',ruby:'Array',elixir:'list()'}[lang]);}
+  }
+  if(f.mixed&&!f.childType)t=({rust:'serde_json::Value',swift:'JSONValue',dart:'dynamic',cpp:'nlohmann::json',scala:'Any',ruby:'Object',elixir:'term()'}[lang]);
+  if(f.nullable)t=({rust:'Option<'+t+'>',swift:t+'?',dart:t+'?',cpp:t,scala:'Option['+t+']',ruby:t,elixir:t}[lang]);
+  return t;
+ };
+ const renderFields=node=>node.fields.map(f=>({ ...f,type:typeOf(f)}));
  if(lang==='rust'){
-  return '#[derive(Debug, serde::Serialize, serde::Deserialize)]\npub struct Root {\n'+fields.map(({key,name,value})=>(name!==key?'    #[serde(rename = '+JSON.stringify(key)+')]\n':'')+'    pub '+name+': '+typeOf(value,'rust')+',').join('\n')+'\n}';
+  return declarations.map(node=>'#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]\npub struct '+node.name+' {\n'+renderFields(node).map(f=>(f.name!==f.key?'    #[serde(rename = '+JSON.stringify(f.key)+')]\n':'')+'    pub '+f.name+': '+f.type+',').join('\n')+'\n}').join('\n\n');
  }
  if(lang==='swift'){
-   const keys=fields.map(({key,name})=>'        case '+name+' = '+JSON.stringify(key)).join('\n');
-  return 'import Foundation\n\nenum JSONValue: Codable {\n    case string(String), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null\n    init(from decoder: Decoder) throws {\n        let c = try decoder.singleValueContainer()\n        if c.decodeNil() { self = .null }\n        else if let v = try? c.decode(Bool.self) { self = .bool(v) }\n        else if let v = try? c.decode(Double.self) { self = .number(v) }\n        else if let v = try? c.decode(String.self) { self = .string(v) }\n        else if let v = try? c.decode([String: JSONValue].self) { self = .object(v) }\n        else if let v = try? c.decode([JSONValue].self) { self = .array(v) }\n        else { throw DecodingError.dataCorruptedError(in: c, debugDescription: \"Unsupported JSON value\") }\n    }\n    func encode(to encoder: Encoder) throws {\n        var c = encoder.singleValueContainer()\n        switch self { case .string(let v): try c.encode(v); case .number(let v): try c.encode(v); case .bool(let v): try c.encode(v); case .object(let v): try c.encode(v); case .array(let v): try c.encode(v); case .null: try c.encodeNil() }\n    }\n}\n\nstruct Root: Codable {\n'+fields.map(({name})=>'    let '+name+': JSONValue').join('\n')+'\n    enum CodingKeys: String, CodingKey {\n'+keys+'\n    }\n}';
+  const enumCode='enum JSONValue: Codable {\n    case string(String), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null\n    init(from decoder: Decoder) throws {\n        let c = try decoder.singleValueContainer()\n        if c.decodeNil() { self = .null }\n        else if let v = try? c.decode(Bool.self) { self = .bool(v) }\n        else if let v = try? c.decode(Double.self) { self = .number(v) }\n        else if let v = try? c.decode(String.self) { self = .string(v) }\n        else if let v = try? c.decode([String: JSONValue].self) { self = .object(v) }\n        else if let v = try? c.decode([JSONValue].self) { self = .array(v) }\n        else { throw DecodingError.dataCorruptedError(in: c, debugDescription: "Unsupported JSON value") }\n    }\n    func encode(to encoder: Encoder) throws {\n        var c = encoder.singleValueContainer()\n        switch self { case .string(let v): try c.encode(v); case .number(let v): try c.encode(v); case .bool(let v): try c.encode(v); case .object(let v): try c.encode(v); case .array(let v): try c.encode(v); case .null: try c.encodeNil() }\n    }\n}';
+  return 'import Foundation\n\n'+enumCode+'\n\n'+declarations.map(node=>'struct '+node.name+': Codable {\n'+renderFields(node).map(f=>'    let '+f.name+': '+f.type).join('\n')+'\n    enum CodingKeys: String, CodingKey {\n'+node.fields.map(f=>'        case '+f.name+' = '+JSON.stringify(f.key)).join('\n')+'\n    }\n}').join('\n\n');
  }
- if(lang==='dart'){
-  return 'class Root {\n'+fields.map(({name,value})=>'  final '+typeOf(value,'dart')+' '+name+';').join('\n')+'\n\n  Root({'+fields.map(({name})=>'required this.'+name).join(', ')+'});\n}';
- }
- if(lang==='cpp'){
-  return '#pragma once\n#include <nlohmann/json.hpp>\n\nstruct Root {\n'+fields.map(({name})=>'    nlohmann::json '+name+';').join('\n')+'\n};\n';
- }
- if(lang==='scala'){
-  return 'case class Root(\n'+fields.map(({name,value},i)=>'  '+name+': '+typeOf(value,'scala')+(i<fields.length-1?',':'')).join('\n')+'\n)';
- }
- if(lang==='ruby'){
-  return 'Root = Struct.new(\n'+fields.map(({name})=>'  :'+name).join(',\n')+',\n  keyword_init: true\n)';
- }
- return 'defmodule Root do\n  defstruct ['+fields.map(({name})=>':'+name).join(', ')+']\nend';
+ if(lang==='dart')return declarations.map(node=>'class '+node.name+' {\n'+renderFields(node).map(f=>'  final '+f.type+' '+f.name+';').join('\n')+'\n  '+node.name+'({'+renderFields(node).map(f=>'required this.'+f.name).join(', ')+'});\n}').join('\n\n');
+ if(lang==='cpp')return '#pragma once\n#include <string>\n#include <vector>\n#include <nlohmann/json.hpp>\n\n'+declarations.map(node=>'struct '+node.name+' {\n'+renderFields(node).map(f=>'    '+f.type+' '+f.name+'{};').join('\n')+'\n};').join('\n\n');
+ if(lang==='scala')return declarations.map(node=>'case class '+node.name+'(\n'+renderFields(node).map((f,i)=>'  '+f.name+': '+f.type+(i<node.fields.length-1?',':'')).join('\n')+'\n)').join('\n\n');
+ if(lang==='ruby')return declarations.map(node=>node.name+' = Struct.new(\n'+node.fields.map(f=>'  :'+f.name).join(',\n')+',\n  keyword_init: true\n)').join('\n\n');
+ return declarations.map(node=>'defmodule '+(node.name==='Root'?'Root':'Root.'+node.name)+' do\n  defstruct ['+node.fields.map(f=>':'+f.name).join(', ')+']\nend').join('\n\n');
 }
 case 'regex-escape':return Array.from(input).map(c=>'.+*?^$(){}|[]\\'.includes(c)?'\\'+c:c).join('')
 case 'regex-js-literal':{const p=input.split(/\r?\n/),f=p[1]||'';if(!/^[dgimsuvy]*$/.test(f)||new Set(f).size!==f.length||f.includes('u')&&f.includes('v'))throw Error('Invalid or duplicate JavaScript regex flags.');return '/'+(p[0]||'').replaceAll('/','\\/')+'/'+f}

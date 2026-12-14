@@ -87,26 +87,26 @@ test('JSON language converters handle nested, nullable, and awkward JSON fields'
   foo_bar: 'second'
  });
  const rust = await runAdditionalTool('json-rust', sample);
- assert.match(rust, /serde_json::Value/);
- assert.match(rust, /Option<serde_json::Value>/);
+ assert.match(rust, /pub struct Profile/);
+ assert.match(rust, /pub profile: Profile/);
  assert.match(rust, /serde\(rename = "user-id"\)/);
  const swift = await runAdditionalTool('json-swift', sample);
- assert.match(swift, /enum JSONValue: Codable/);
+ assert.match(swift, /struct Profile: Codable/);
  assert.match(swift, /case profileData = "profile data"/);
  assert.doesNotMatch(swift, /\[Any\]|\[String: Any\]|Any\?/);
  const dart = await runAdditionalTool('json-dart', sample);
  assert.match(dart, /Root\(\{required this\.userId/);
- assert.match(dart, /Map<String, dynamic>/);
+ assert.match(dart, /class Profile/);
  const cpp = await runAdditionalTool('json-cpp', sample);
- assert.match(cpp, /nlohmann::json profileData/);
+ assert.match(cpp, /struct Profile/);
  const scala = await runAdditionalTool('json-scala', sample);
- assert.match(scala, /Map\[String, Any\]/);
+ assert.match(scala, /case class Profile/);
  assert.match(scala, /List\[/);
  const ruby = await runAdditionalTool('json-ruby', sample);
- assert.match(ruby, /keyword_init: true/);
+ assert.match(ruby, /Profile = Struct/);
  assert.match(ruby, /foo_bar_2/);
  const elixir = await runAdditionalTool('json-elixir', sample);
- assert.match(elixir, /defstruct/);
+ assert.match(elixir, /defmodule Root.Profile/);
  assert.match(elixir, /foo_bar_2/);
 });
 
@@ -165,6 +165,23 @@ test('original JSON converters generate named nested models and object-array ite
   ['json-kotlin','data class User(','data class Profile(','data class Order(','data class Shipping(','val profile: Profile'],
   ['json-php','class User','class Profile','class Order','class Shipping','Profile $profile'],
   ['json-zod','UserSchema','ProfileSchema','OrderSchema','ShippingSchema','"profile": ProfileSchema']
+ ];
+ for(const [id,...needles] of checks){const output=await runAdditionalTool(id,sample);for(const needle of needles)assert.ok(output.includes(needle),id+' should include '+needle);}
+});
+
+test('remaining JSON converters generate named nested models and object-array item models', async () => {
+ const sample=JSON.stringify({
+  user:{id:7,profile:{displayName:'Ada',verified:true}},
+  orders:[{orderId:1,total:12.5,shipping:{city:'Pune'}},{orderId:2,total:18,shipping:{city:'Delhi',postalCode:'110001'}}]
+ });
+ const checks=[
+  ['json-rust','pub struct User','pub struct Profile','pub struct Order','pub struct Shipping','pub profile: Profile'],
+  ['json-swift','struct User: Codable','struct Profile: Codable','struct Order: Codable','struct Shipping: Codable','let profile: Profile'],
+  ['json-dart','class User','class Profile','class Order','class Shipping','Profile profile;'],
+  ['json-ruby','User = Struct','Profile = Struct','Order = Struct','Shipping = Struct',':profile'],
+  ['json-cpp','struct User','struct Profile','struct Order','struct Shipping','Profile profile{};'],
+  ['json-scala','case class User','case class Profile','case class Order','case class Shipping','profile: Profile'],
+  ['json-elixir','defmodule Root.User','defmodule Root.Profile','defmodule Root.Order','defmodule Root.Shipping',':profile']
  ];
  for(const [id,...needles] of checks){const output=await runAdditionalTool(id,sample);for(const needle of needles)assert.ok(output.includes(needle),id+' should include '+needle);}
 });
