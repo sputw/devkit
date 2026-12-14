@@ -44,6 +44,15 @@ function ToolWorkspace({ tool }) {
       }
       if (tool.id === 'base64') setOutput(mode === 'encode' ? btoa(String.fromCharCode(...new TextEncoder().encode(input))) : decodeBase64(input.trim()))
       if (tool.id === 'url') setOutput(mode === 'encode' ? encodeURIComponent(input) : decodeURIComponent(input))
+      if (tool.id === 'regex') {
+        const regex = new RegExp(input, flags.includes('g') ? flags : flags + 'g')
+        const matches = Array.from(testText.matchAll(regex), match => ({ match: match[0], index: match.index, groups: match.slice(1) }))
+        setOutput(JSON.stringify({ count: matches.length, matches }, null, 2))
+      }
+      if (tool.id === 'html') {
+        if (mode === 'encode') setOutput(input.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;'))
+        else setOutput(new DOMParser().parseFromString(input, 'text/html').documentElement.textContent || '')
+      }
       if (tool.id === 'timestamp') {
         if (mode === 'to-date') {
           if (!/^\\d+(\\.\\d+)?$/.test(input.trim())) throw new Error('Enter a Unix timestamp in seconds or milliseconds.')
@@ -64,12 +73,13 @@ function ToolWorkspace({ tool }) {
     <div className="workspace-head"><div><div className="eyebrow">DEVKIT TOOL / {tool.category.toUpperCase()}</div><h2>{tool.name}</h2><p>{tool.desc}</p></div><span className="local-pill"><LockKeyhole size={13}/> Runs locally</span></div>
     {(tool.id === 'base64' || tool.id === 'url' || tool.id === 'html') && <div className="mode-switch"><button className={mode === 'encode' ? 'selected' : ''} onClick={() => setMode('encode')}>Encode</button><button className={mode === 'decode' ? 'selected' : ''} onClick={() => setMode('decode')}>Decode</button></div>}
     {tool.id === 'timestamp' && <div className="mode-switch"><button className={mode === 'to-date' ? 'selected' : ''} onClick={() => setMode('to-date')}>Unix → Date</button><button className={mode === 'to-unix' ? 'selected' : ''} onClick={() => setMode('to-unix')}>Date → Unix</button></div>}
+    {tool.id === 'regex' && <div className="regex-options"><label>FLAGS<input value={flags} onChange={e => setFlags(e.target.value)} placeholder="gim" /></label><label>TEST STRING<textarea value={testText} onChange={e => setTestText(e.target.value)} rows={3} /></label></div>}
     <div className="editor-grid">
-      <div className="editor-panel"><div className="editor-top"><span><span className="dot"/> INPUT</span><button onClick={() => {setInput('');setOutput('');setError('')}}>Clear</button></div><textarea spellCheck="false" value={input} onChange={e => setInput(e.target.value)} placeholder="Paste or type your input here..." /></div>
+      <div className="editor-panel"><div className="editor-top"><span><span className="dot"/> {tool.id === 'regex' ? 'REGEX PATTERN' : tool.id === 'timestamp' ? 'TIMESTAMP / DATE' : 'INPUT'}</span><button onClick={() => {setInput('');setOutput('');setError('')}}>Clear</button></div><textarea spellCheck="false" value={input} onChange={e => setInput(e.target.value)} placeholder={tool.id === 'regex' ? 'Enter a regular expression, e.g. \\b\\w+\\b' : 'Paste or type your input here...'} /></div>
       <div className="editor-panel output-panel"><div className="editor-top"><span>OUTPUT</span><button onClick={copy} disabled={!output}>{copied ? <Check size={14}/> : <Copy size={14}/>} {copied ? 'Copied' : 'Copy'}</button></div><pre>{output || <span className="placeholder">Your result will appear here...</span>}</pre></div>
     </div>
     {error && <div className="error-box">{error}</div>}
-    <div className="workspace-actions"><button className="primary-btn" onClick={process}>{tool.id === 'json' ? 'Format & validate' : tool.id === 'jwt' ? 'Decode token' : tool.id === 'timestamp' ? 'Convert timestamp' : mode === 'encode' ? 'Encode' : 'Decode'} <ArrowUpRight size={16}/></button><span> <LockKeyhole size={13}/> Your input never leaves this device.</span></div>
+    <div className="workspace-actions"><button className="primary-btn" onClick={process}>{tool.id === 'json' ? 'Format & validate' : tool.id === 'jwt' ? 'Decode token' : tool.id === 'timestamp' ? 'Convert timestamp' : tool.id === 'regex' ? 'Test regex' : mode === 'encode' ? 'Encode' : 'Decode'} <ArrowUpRight size={16}/></button><span> <LockKeyhole size={13}/> Your input never leaves this device.</span></div>
     {tool.id === 'jwt' && <p className="security-note">Security note: Never share live access tokens. Decoding reveals claims but does not prove that a token is authentic.</p>}
   </section>
 }
