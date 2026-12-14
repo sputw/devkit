@@ -147,9 +147,9 @@ case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case '
   if(target==='ts')return 'export interface '+d.name+' {\n'+fs.map(f=>'  '+JSON.stringify(f.key)+(f.optional?'?':'')+': '+f.type+';').join('\n')+'\n}';
   if(target==='go')return 'type '+d.name+' struct {\n'+fs.map(f=>'  '+f.name+' '+(f.optional&&f.type!=='interface{}'?'*':'')+f.type+' '+String.fromCharCode(96)+'json:'+JSON.stringify(f.key)+(f.optional?',omitempty':'')+String.fromCharCode(96)).join('\n')+'\n}';
   if(target==='python'){const ordered=[...fs.filter(f=>!f.optional),...fs.filter(f=>f.optional)];return '@dataclass\nclass '+d.name+':\n'+(ordered.length?ordered.map(f=>'    '+f.name+': '+(f.optional&&!f.type.includes('None')?f.type+' | None':f.type)+(f.optional?' = None':'')).join('\n'):'    pass')}
-  if(target==='java')return 'public record '+d.name+'(\n'+fs.map((f,i)=>'  '+(f.optional?'Optional<'+f.type+'>':f.type)+' '+f.name+(i<fs.length-1?',':'')).join('\n')+'\n) {}';
-  if(target==='csharp')return 'public record '+d.name+'(\n'+fs.map((f,i)=>'  '+(f.optional&&!f.type.endsWith('?')?f.type+'?':f.type)+' '+f.name+(i<fs.length-1?',':'')).join('\n')+'\n);';
-  if(target==='kotlin')return 'data class '+d.name+'(\n'+fs.map((f,i)=>'  val '+f.name+': '+(f.optional&&!f.type.endsWith('?')?f.type+'?':f.type)+(f.optional?' = null':'')+(i<fs.length-1?',':'')).join('\n')+'\n)';
+  if(target==='java')return 'public record '+d.name+'(\n'+fs.map((f,i)=>'  @JsonProperty('+JSON.stringify(f.key)+') '+f.type+' '+f.name+(i<fs.length-1?',':'')).join('\n')+'\n) {}';
+  if(target==='csharp')return 'public record '+d.name+'(\n'+fs.map((f,i)=>'  [property: JsonPropertyName('+JSON.stringify(f.key)+')] '+(f.optional&&!f.type.endsWith('?')?f.type+'?':f.type)+' '+f.name+(i<fs.length-1?',':'')).join('\n')+'\n);';
+  if(target==='kotlin')return 'data class '+d.name+'(\n'+fs.map((f,i)=>'  @JsonProperty('+JSON.stringify(f.key)+') val '+f.name+': '+(f.optional&&!f.type.endsWith('?')?f.type+'?':f.type)+(f.optional?' = null':'')+(i<fs.length-1?',':'')).join('\n')+'\n)';
   if(target==='php')return 'class '+d.name+' {\n'+(fs.length?fs.map(f=>'    public '+(f.optional&&!f.type.startsWith('?')?'?':'')+f.type+' $'+f.name+';').join('\n'):'    // No fields in sample')+'\n}';
   return 'export const '+d.name+'Schema = z.object({\n'+fs.map(f=>'  '+JSON.stringify(f.key)+': '+f.type+(f.optional?'.optional()':'')+',').join('\n')+'\n});';
  };
