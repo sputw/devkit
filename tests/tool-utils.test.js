@@ -15,7 +15,7 @@ test('parses quoted CSV fields, escaped quotes, embedded newlines, CRLF and BOM'
 test('rejects malformed CSV quoting and invalid headers/rows', () => {
   assert.throws(() => parseCsv('name,note\nAda,"unfinished'), /unclosed quoted field/)
   assert.throws(() => parseCsv('name,note\nAda,ab"cd'), /Unexpected quote/)
-  assert.throws(() => parseCsv('name,note\nAda,"ok"x'), /after a quoted field/)
+  assert.throws(() => parseCsv('name,note\nAda,"ok"x'), /after a quoted CSV field/)
   assert.throws(() => csvToObjects([['name', 'name'], ['Ada', 'A']]), /duplicate/)
   assert.throws(() => csvToObjects([['name', ''], ['Ada', 'A']]), /empty/)
   assert.throws(() => csvToObjects([['name'], ['Ada', 'extra']]), /more values/)
