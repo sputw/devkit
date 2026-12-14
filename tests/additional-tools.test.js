@@ -246,3 +246,25 @@ test('random number generator respects requested bounds across negative and full
   assert.equal(fullWidth.length, 5)
   assert.ok(fullWidth.every(value => Number.isInteger(value) && value >= 0 && value <= 4294967295))
 })
+import { normalizeHtmlText } from '../src/additionalTools.js'
+
+test('HTML text normalization collapses runs without trimming meaningful boundary spaces', () => {
+  assert.equal(normalizeHtmlText('Hello   '), 'Hello ')
+  assert.equal(normalizeHtmlText('   world'), ' world')
+  assert.equal(normalizeHtmlText('  one\\n   two  '), ' one two ')
+})
+
+test('IPv4 classifier distinguishes public, private, and special-use ranges', async () => {
+  for (const [ip, classification] of [
+    ['8.8.8.8', 'public'], ['10.0.0.1', 'private'], ['172.16.0.1', 'private'],
+    ['192.168.1.1', 'private'], ['127.0.0.1', 'loopback'], ['169.254.1.1', 'link-local'],
+    ['224.0.0.1', 'multicast'], ['100.64.0.1', 'special-use'], ['192.0.2.1', 'special-use'],
+    ['198.51.100.10', 'special-use'], ['203.0.113.7', 'special-use'],
+    ['240.0.0.1', 'special-use'], ['255.255.255.255', 'limited-broadcast']
+  ]) {
+    const result = JSON.parse(await runAdditionalTool('ip-classifier', ip))
+    assert.equal(result.classification, classification, ip)
+  }
+  await assert.rejects(runAdditionalTool('ip-classifier', '192.168.001.1'), /leading zeros/)
+  await assert.rejects(runAdditionalTool('ip-classifier', '256.1.1.1'), /octets/)
+})
