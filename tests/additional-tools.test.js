@@ -150,3 +150,21 @@ test('original JSON converters infer nested containers, mixed arrays, and null v
  ];
  for(const [id,nested,mixed] of checks){const output=await runAdditionalTool(id,sample);assert.ok(output.includes(nested),id+' should represent nested JSON objects');assert.ok(output.includes(mixed),id+' should represent mixed-type arrays');}
 });
+
+test('original JSON converters generate named nested models and object-array item models', async () => {
+ const sample=JSON.stringify({
+  user:{id:7,profile:{displayName:'Ada',verified:true}},
+  orders:[{orderId:1,total:12.5,shipping:{city:'Pune'}},{orderId:2,total:18,shipping:{city:'Delhi',postalCode:'110001'}}]
+ });
+ const checks=[
+  ['json-typescript','interface User','interface Profile','interface Order','interface Shipping','profile: Profile'],
+  ['json-go','type User struct','type Profile struct','type Order struct','type Shipping struct','Profile Profile'],
+  ['json-python','class User:','class Profile:','class Order:','class Shipping:','profile: Profile'],
+  ['json-java','record User(','record Profile(','record Order(','record Shipping(','Profile profile'],
+  ['json-csharp','record User(','record Profile(','record Order(','record Shipping(','Profile Profile'],
+  ['json-kotlin','data class User(','data class Profile(','data class Order(','data class Shipping(','val profile: Profile'],
+  ['json-php','class User','class Profile','class Order','class Shipping','Profile $profile'],
+  ['json-zod','UserSchema','ProfileSchema','OrderSchema','ShippingSchema','profile: ProfileSchema']
+ ];
+ for(const [id,...needles] of checks){const output=await runAdditionalTool(id,sample);for(const needle of needles)assert.ok(output.includes(needle),id+' should include '+needle);}
+});

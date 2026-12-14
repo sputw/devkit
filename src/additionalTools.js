@@ -61,46 +61,57 @@ case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case '
  const root=JSON.parse(input);
  if(!root||Array.isArray(root)||typeof root!=='object')throw Error('Enter a JSON object sample.');
  const target={'json-typescript':'ts','json-go':'go','json-python':'python','json-java':'java','json-csharp':'csharp','json-kotlin':'kotlin','json-php':'php','json-zod':'zod'}[id];
+ const usedTypes=new Set(),definitions=[];
+ const pascal=value=>{const s=String(value).normalize('NFKD').replace(/[^A-Za-z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean).map(x=>x[0].toUpperCase()+x.slice(1)).join('');return /^[A-Za-z]/.test(s)?s:'Generated'+s};
+ const fieldName=(value,style)=>{let s=String(value).normalize('NFKD').replace(/[^A-Za-z0-9_$]/g,'_');if(!s||!/^[A-Za-z_$]/.test(s))s='field_'+s;if(style==='pascal')s=s[0].toUpperCase()+s.slice(1);if(style==='camel')s=s[0].toLowerCase()+s.slice(1);return s};
+ const uniqueType=base=>{let name=pascal(base),n=2;while(usedTypes.has(name))name=pascal(base)+n++;usedTypes.add(name);return name};
+ const kind=v=>v===null?'null':Array.isArray(v)?'array':typeof v==='object'?'object':typeof v==='number'?(Number.isInteger(v)?'int':'number'):typeof v;
  const primitive={
   string:{ts:'string',go:'string',python:'str',java:'String',csharp:'string',kotlin:'String',php:'string',zod:'z.string()'},
   int:{ts:'number',go:'int64',python:'int',java:'Long',csharp:'long',kotlin:'Long',php:'int',zod:'z.number().int()'},
   number:{ts:'number',go:'float64',python:'float',java:'Double',csharp:'double',kotlin:'Double',php:'float',zod:'z.number()'},
   boolean:{ts:'boolean',go:'bool',python:'bool',java:'Boolean',csharp:'bool',kotlin:'Boolean',php:'bool',zod:'z.boolean()'},
-  object:{ts:'Record<string, unknown>',go:'map[string]interface{}',python:'dict[str, Any]',java:'Map<String, Object>',csharp:'JsonElement',kotlin:'Map<String, Any?>',php:'array',zod:'z.record(z.unknown())'},
   null:{ts:'null',go:'interface{}',python:'None',java:'Object',csharp:'JsonElement',kotlin:'Any?',php:'null',zod:'z.null()'}
  };
- const kind=v=>v===null?'null':Array.isArray(v)?'array':typeof v==='object'?'object':typeof v==='number'?(Number.isInteger(v)?'int':'number'):typeof v;
- const infer=values=>{
+ const objectType=(objects,suggested)=>{
+  const name=uniqueType(suggested),keys=[...new Set(objects.flatMap(o=>Object.keys(o)))],fields=keys.map(key=>{
+   const vals=objects.filter(o=>Object.prototype.hasOwnProperty.call(o,key)).map(o=>o[key]);
+   return {key,name:fieldName(key,target==='go'?'pascal':target==='java'||target==='csharp'?'pascal':'camel'),type:infer(vals,name+pascal(key)),optional:vals.length<objects.length};
+  });
+  definitions.push({name,fields});
+  return target==='zod'?name+'Schema':name;
+ };
+ const infer=(values,suggested)=>{
   const present=values.filter(v=>v!==undefined),kinds=[...new Set(present.map(kind))];
-  if(!kinds.length)return target==='zod'?'z.unknown()':target==='go'?'interface{}':target==='python'?'Any':target==='java'?'Object':target==='csharp'?'JsonElement':target==='kotlin'?'Any?':target==='php'?'mixed':'unknown';
-  const hasNull=kinds.includes('null'),nonNull=kinds.filter(k=>k!=='null');
+  if(!kinds.length)return target==='zod'?'z.unknown()':target==='go'?'interface{}':target==='python'?'Any':target==='java'?'Object':target==='csharp'?'JsonElement':target==='kotlin'?'Any?':'mixed';
+  const nonNull=kinds.filter(k=>k!=='null'),hasNull=kinds.includes('null');
+  let mapped=nonNull.map(k=>{
+   if(k==='object')return objectType(present.filter(v=>v&&typeof v==='object'&&!Array.isArray(v)),suggested||'Nested');
+   if(k==='array'){
+    const items=present.filter(Array.isArray).flat(),inner=infer(items,(suggested||'Item')+'Item');
+    if(target==='zod')return 'z.array('+inner+')';
+    if(target==='go')return '[]'+inner;
+    if(target==='python')return 'list['+inner+']';
+    if(target==='java')return 'List<'+inner+'>';
+    if(target==='csharp')return 'List<'+inner+'>';
+    if(target==='kotlin')return 'List<'+inner+'>';
+    if(target==='php')return 'array';
+    return 'Array<'+inner+'>';
+   }
+   return primitive[k]?.[target]||(target==='zod'?'z.unknown()':target==='go'?'interface{}':target==='python'?'Any':target==='java'?'Object':target==='csharp'?'JsonElement':target==='kotlin'?'Any?':'mixed');
+  });
+  mapped=[...new Set(mapped)];
   let result;
-  if(!nonNull.length)result=primitive.null[target];
-  else {
-   const mapped=nonNull.map(k=>{
-    if(k==='array'){
-     const inner=infer(present.filter(Array.isArray).flat());
-     if(target==='zod')return 'z.array('+inner+')';
-     if(target==='go')return '[]'+inner;
-     if(target==='python')return 'list['+inner+']';
-     if(target==='java')return 'List<'+inner+'>';
-     if(target==='csharp')return 'List<'+inner+'>';
-     if(target==='kotlin')return 'List<'+inner+'>';
-     if(target==='php')return 'array';
-     return 'Array<'+inner+'>';
-    }
-    return primitive[k]?.[target]||(target==='zod'?'z.unknown()':target==='go'?'interface{}':target==='python'?'Any':target==='java'?'Object':target==='csharp'?'JsonElement':target==='kotlin'?'Any?':target==='php'?'mixed':'unknown');
-   });
-   if(mapped.length===1)result=mapped[0];
-   else if(target==='zod')result='z.union(['+[...new Set(mapped)].join(', ')+'])';
-   else if(target==='ts')result=[...new Set(mapped)].join(' | ');
-   else if(target==='go')result='interface{}';
-   else if(target==='python')result='Any';
-   else if(target==='java')result='Object';
-   else if(target==='csharp')result='JsonElement';
-   else if(target==='kotlin')result='Any?';
-   else result='mixed';
-  }
+  if(!mapped.length)result=primitive.null[target];
+  else if(mapped.length===1)result=mapped[0];
+  else if(target==='ts')result=mapped.join(' | ');
+  else if(target==='zod')result='z.union(['+mapped.join(', ')+'])';
+  else if(target==='go')result='interface{}';
+  else if(target==='python')result='Any';
+  else if(target==='java')result='Object';
+  else if(target==='csharp')result='JsonElement';
+  else if(target==='kotlin')result='Any?';
+  else result='mixed';
   if(hasNull&&nonNull.length){
    if(target==='ts')result+=' | null';
    else if(target==='python')result+=' | None';
@@ -113,22 +124,29 @@ case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case '
   }
   return result;
  };
- const safe=(key,style='camel')=>{
-  let s=String(key).normalize('NFKD').replace(/[^A-Za-z0-9_$]/g,'_');
-  if(!s||!/^[A-Za-z_$]/.test(s))s='field_'+s;
-  if(style==='pascal')s=s[0].toUpperCase()+s.slice(1);
-  if(style==='camel')s=s[0].toLowerCase()+s.slice(1);
-  return s;
+ const rootName=objectType([root],'Root');
+ const renderFields=(fields)=>fields.map(f=>({ ...f, optional:f.optional }));
+ const renderDefinition=d=>{
+  const fs=renderFields(d.fields);
+  if(target==='ts')return 'export interface '+d.name+' {\n'+fs.map(f=>'  '+JSON.stringify(f.key)+(f.optional?'?':'')+': '+f.type+';').join('\n')+'\n}';
+  if(target==='go')return 'type '+d.name+' struct {\n'+fs.map(f=>'  '+f.name+' '+f.type+' '+String.fromCharCode(96)+'json:'+JSON.stringify(f.key)+String.fromCharCode(96)).join('\n')+'\n}';
+  if(target==='python')return '@dataclass\nclass '+d.name+':\n'+(fs.length?fs.map(f=>'    '+f.name+': '+f.type+(f.optional?' = None':'')).join('\n'):'    pass');
+  if(target==='java')return 'public record '+d.name+'(\n'+fs.map((f,i)=>'  '+(f.optional?'Optional<'+f.type+'>':f.type)+' '+f.name+(i<fs.length-1?',':'')).join('\n')+'\n) {}';
+  if(target==='csharp')return 'public record '+d.name+'(\n'+fs.map((f,i)=>'  '+(f.optional&&!f.type.endsWith('?')?f.type+'?':f.type)+' '+f.name+(i<fs.length-1?',':'')).join('\n')+'\n);';
+  if(target==='kotlin')return 'data class '+d.name+'(\n'+fs.map((f,i)=>'  val '+f.name+': '+(f.optional&&!f.type.endsWith('?')?f.type+'?':f.type)+(f.optional?' = null':'')+(i<fs.length-1?',':'')).join('\n')+'\n)';
+  if(target==='php')return 'class '+d.name+' {\n'+(fs.length?fs.map(f=>'    public '+(f.optional&&!f.type.startsWith('?')?'?':'')+f.type+' $'+f.name+';').join('\n'):'    // No fields in sample')+'\n}';
+  return 'export const '+d.name+'Schema = z.object({\n'+fs.map(f=>'  '+JSON.stringify(f.key)+': '+f.type+(f.optional?'.optional()':'')+',').join('\n')+'\n});';
  };
- const fields=Object.entries(root).map(([key,value])=>({key,name:safe(key,target==='go'?'pascal':target==='java'||target==='csharp'?'pascal':'camel'),type:infer([value])}));
- if(target==='ts')return 'export interface Root {\n'+fields.map(f=>'  '+JSON.stringify(f.key)+'?: '+f.type+';').join('\n')+'\n}';
- if(target==='go')return 'type Root struct {\n'+fields.map(f=>'  '+f.name+' '+f.type+' '+String.fromCharCode(96)+'json:'+JSON.stringify(f.key)+String.fromCharCode(96)).join('\n')+'\n}';
- if(target==='python')return 'from dataclasses import dataclass\nfrom typing import Any\n\n@dataclass\nclass Root:\n'+fields.map(f=>'    '+f.name+': '+f.type).join('\n');
- if(target==='java')return 'import java.util.*;\n\npublic record Root(\n'+fields.map((f,i)=>'  '+f.type+' '+f.name+(i<fields.length-1?',':'')).join('\n')+'\n) {}';
- if(target==='csharp')return 'using System.Collections.Generic;\nusing System.Text.Json;\n\npublic record Root(\n'+fields.map((f,i)=>'  '+f.type+' '+f.name+(i<fields.length-1?',':'')).join('\n')+'\n);';
- if(target==='kotlin')return 'data class Root(\n'+fields.map((f,i)=>'  val '+f.name+': '+f.type+(i<fields.length-1?',':'')).join('\n')+'\n)';
- if(target==='php')return 'class Root {\n'+fields.map(f=>'    public '+f.type+' $'+f.name+';').join('\n')+'\n}';
- return 'import { z } from "zod";\n\nexport const RootSchema = z.object({\n'+fields.map(f=>'  '+JSON.stringify(f.key)+': '+f.type+',').join('\n')+'\n});';
+ const ordered=definitions;
+ const output=ordered.map(renderDefinition);
+ if(target==='ts')return output.join('\n\n');
+ if(target==='go')return 'package main\n\n'+output.join('\n\n');
+ if(target==='python')return 'from dataclasses import dataclass\nfrom typing import Any, Optional\n\n'+output.join('\n\n');
+ if(target==='java')return 'import java.util.*;\n\n'+output.join('\n\n');
+ if(target==='csharp')return 'using System.Collections.Generic;\nusing System.Text.Json;\n\n'+output.join('\n\n');
+ if(target==='kotlin')return output.join('\n\n');
+ if(target==='php')return '<?php\n\n'+output.join('\n\n');
+ return 'import { z } from "zod";\n\n'+output.join('\n\n')+'\n\nexport const RootSchema = '+rootName+';';
 }
 case 'graphql-format':{let d=0,q=false,t='',o='';for(let i=0;i<input.length;i++){const c=input[i];if(c==='"'&&input[i-1]!=='\\')q=!q;if(!q&&['{','}','(',')'].includes(c)){if(t.trim())o+='  '.repeat(d)+t.trim()+'\n';t='';if(c==='}'||c===')')d=Math.max(0,d-1);o+='  '.repeat(d)+c+'\n';if(c==='{'||c==='(')d++}else if(!q&&c===',')t+=' ';else t+=c}if(t.trim())o+='  '.repeat(d)+t.trim();return o.trim()}
 case 'cron-validator':{const f=input.trim().split(/\s+/),r=[[0,59],[0,23],[1,31],[1,12],[0,7]];if(f.length!==5)throw Error('Use five cron fields.');f.forEach((x,i)=>{if(!/^[0-9*/,-]+$/.test(x))throw Error('Unsupported cron syntax.');for(const n of x.match(/\d+/g)||[])if(+n<r[i][0]||+n>r[i][1])throw Error('Cron field out of range.')});return json({valid:true,minute:f[0],hour:f[1],dayOfMonth:f[2],month:f[3],dayOfWeek:f[4],note:'Basic five-field syntax only.'})}
