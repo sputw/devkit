@@ -76,7 +76,7 @@ case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case '
  const objectType=(objects,suggested)=>{
   const name=uniqueType(suggested),keys=[...new Set(objects.flatMap(o=>Object.keys(o)))],fields=keys.map(key=>{
    const vals=objects.filter(o=>Object.prototype.hasOwnProperty.call(o,key)).map(o=>o[key]);
-   return {key,name:fieldName(key,target==='go'?'pascal':target==='java'||target==='csharp'?'pascal':'camel'),type:infer(vals,pascal(key)),optional:vals.length<objects.length};
+   return {key,name:fieldName(key,target==='go'?'pascal':target==='csharp'?'pascal':'camel'),type:infer(vals,pascal(key)),optional:vals.length<objects.length};
   });
   definitions.push({name,fields});
   return target==='zod'?name+'Schema':name;
