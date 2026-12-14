@@ -1,17 +1,23 @@
 import { useMemo, useState } from 'react'
-import { Braces, ShieldCheck, Binary, Link2, Search, ArrowUpRight, Github, Copy, Check, Sparkles, Zap, LockKeyhole, Menu, X, ChevronRight, Code2, Terminal, FileJson, Globe, Clock3 } from 'lucide-react'
+import { Braces, ShieldCheck, Binary, Link2, Search, ArrowUpRight, Github, Copy, Check, Sparkles, Zap, LockKeyhole, Menu, X, ChevronRight, Code2, Terminal, FileJson, Globe, Clock3, Regex, CodeXml } from 'lucide-react'
 
 const tools = [
   { id: 'json', name: 'JSON Formatter', desc: 'Format, validate and explore JSON data.', category: 'Formatters', icon: Braces, tag: 'POPULAR' },
   { id: 'jwt', name: 'JWT Decoder', desc: 'Decode JSON Web Tokens and inspect claims.', category: 'Encoders & Decoders', icon: ShieldCheck, tag: 'NO SIGN-IN' },
   { id: 'base64', name: 'Base64 Converter', desc: 'Encode and decode Base64 strings instantly.', category: 'Encoders & Decoders', icon: Binary },
   { id: 'url', name: 'URL Encoder', desc: 'Encode or decode URL components safely.', category: 'Encoders & Decoders', icon: Link2 },
+  { id: 'regex', name: 'Regex Tester', desc: 'Test regular expressions and inspect matches.', category: 'Text & Patterns', icon: Regex, tag: 'NEW' },
+  { id: 'timestamp', name: 'Timestamp Converter', desc: 'Convert Unix timestamps and readable dates.', category: 'Date & Time', icon: Clock3, tag: 'NEW' },
+  { id: 'html', name: 'HTML Entity Converter', desc: 'Encode and decode HTML entities safely.', category: 'Encoders & Decoders', icon: CodeXml, tag: 'NEW' },
 ]
 const samples = {
   json: '{\n  "name": "DevKit",\n  "version": 1,\n  "fast": true,\n  "features": ["format", "validate"]\n}',
   jwt: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkRldktpdCIsImlhdCI6MTUxNjIzOTAyMn0.signature',
   base64: 'SGVsbG8sIERldktpdCEg8J+Yig==',
-  url: 'https://example.com/search?q=hello world&category=developer tools'
+  url: 'https://example.com/search?q=hello world&category=developer tools',
+  regex: '\\b(dev|test)\\w*',
+  timestamp: '1735689600',
+  html: '<p>DevKit & tools</p>'
 }
 function decodeBase64(value) {
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/')
@@ -25,6 +31,8 @@ function ToolWorkspace({ tool }) {
   const [error, setError] = useState('')
   const [mode, setMode] = useState('encode')
   const [copied, setCopied] = useState(false)
+  const [testText, setTestText] = useState('Build with DevKit. Test your regex here.')
+  const [flags, setFlags] = useState('gi')
   const process = () => {
     setError(''); setOutput('')
     try {
@@ -36,18 +44,32 @@ function ToolWorkspace({ tool }) {
       }
       if (tool.id === 'base64') setOutput(mode === 'encode' ? btoa(String.fromCharCode(...new TextEncoder().encode(input))) : decodeBase64(input.trim()))
       if (tool.id === 'url') setOutput(mode === 'encode' ? encodeURIComponent(input) : decodeURIComponent(input))
+      if (tool.id === 'timestamp') {
+        if (mode === 'to-date') {
+          if (!/^\\d+(\\.\\d+)?$/.test(input.trim())) throw new Error('Enter a Unix timestamp in seconds or milliseconds.')
+          const raw = Number(input.trim())
+          const date = new Date(raw < 1e12 ? raw * 1000 : raw)
+          if (Number.isNaN(date.getTime())) throw new Error('Timestamp is outside the supported date range.')
+          setOutput(JSON.stringify({ local: date.toString(), utc: date.toISOString(), unixSeconds: Math.floor(date.getTime() / 1000), unixMilliseconds: date.getTime() }, null, 2))
+        } else {
+          const date = new Date(input.trim())
+          if (!input.trim() || Number.isNaN(date.getTime())) throw new Error('Enter a valid date, such as 2026-12-14T10:30:00Z.')
+          setOutput(JSON.stringify({ unixSeconds: Math.floor(date.getTime() / 1000), unixMilliseconds: date.getTime(), isoUtc: date.toISOString() }, null, 2))
+        }
+      }
     } catch (e) { setError(e.message || 'Could not process this input.') }
   }
   const copy = async () => { if (!output) return; await navigator.clipboard.writeText(output); setCopied(true); setTimeout(() => setCopied(false), 1500) }
   return <section className="workspace">
     <div className="workspace-head"><div><div className="eyebrow">DEVKIT TOOL / {tool.category.toUpperCase()}</div><h2>{tool.name}</h2><p>{tool.desc}</p></div><span className="local-pill"><LockKeyhole size={13}/> Runs locally</span></div>
-    {(tool.id === 'base64' || tool.id === 'url') && <div className="mode-switch"><button className={mode === 'encode' ? 'selected' : ''} onClick={() => setMode('encode')}>Encode</button><button className={mode === 'decode' ? 'selected' : ''} onClick={() => setMode('decode')}>Decode</button></div>}
+    {(tool.id === 'base64' || tool.id === 'url' || tool.id === 'html') && <div className="mode-switch"><button className={mode === 'encode' ? 'selected' : ''} onClick={() => setMode('encode')}>Encode</button><button className={mode === 'decode' ? 'selected' : ''} onClick={() => setMode('decode')}>Decode</button></div>}
+    {tool.id === 'timestamp' && <div className="mode-switch"><button className={mode === 'to-date' ? 'selected' : ''} onClick={() => setMode('to-date')}>Unix → Date</button><button className={mode === 'to-unix' ? 'selected' : ''} onClick={() => setMode('to-unix')}>Date → Unix</button></div>}
     <div className="editor-grid">
       <div className="editor-panel"><div className="editor-top"><span><span className="dot"/> INPUT</span><button onClick={() => {setInput('');setOutput('');setError('')}}>Clear</button></div><textarea spellCheck="false" value={input} onChange={e => setInput(e.target.value)} placeholder="Paste or type your input here..." /></div>
       <div className="editor-panel output-panel"><div className="editor-top"><span>OUTPUT</span><button onClick={copy} disabled={!output}>{copied ? <Check size={14}/> : <Copy size={14}/>} {copied ? 'Copied' : 'Copy'}</button></div><pre>{output || <span className="placeholder">Your result will appear here...</span>}</pre></div>
     </div>
     {error && <div className="error-box">{error}</div>}
-    <div className="workspace-actions"><button className="primary-btn" onClick={process}>{tool.id === 'json' ? 'Format & validate' : tool.id === 'jwt' ? 'Decode token' : mode === 'encode' ? 'Encode' : 'Decode'} <ArrowUpRight size={16}/></button><span> <LockKeyhole size={13}/> Your input never leaves this device.</span></div>
+    <div className="workspace-actions"><button className="primary-btn" onClick={process}>{tool.id === 'json' ? 'Format & validate' : tool.id === 'jwt' ? 'Decode token' : tool.id === 'timestamp' ? 'Convert timestamp' : mode === 'encode' ? 'Encode' : 'Decode'} <ArrowUpRight size={16}/></button><span> <LockKeyhole size={13}/> Your input never leaves this device.</span></div>
     {tool.id === 'jwt' && <p className="security-note">Security note: Never share live access tokens. Decoding reveals claims but does not prove that a token is authentic.</p>}
   </section>
 }
@@ -65,8 +87,8 @@ export default function App() {
     <main>
       {!active ? <>
         <section className="hero"><div className="hero-copy"><div className="availability"><span/> YOUR EVERYDAY DEVELOPER TOOLBOX</div><h1>Less busywork.<br/><span>More building.</span></h1><p className="hero-sub">The little tools that make a developer's day easier. Fast, free, and private by design.</p><div className="hero-actions"><a className="primary-btn" href="#tools">Explore all tools <ArrowUpRight size={16}/></a><a className="text-link" href="#why">Why DevKit? <ChevronRight size={15}/></a></div><div className="hero-proof"><span><Zap size={15}/> Instant results</span><span><LockKeyhole size={15}/> Browser-based</span><span><Sparkles size={15}/> Free to use</span></div></div><div className="hero-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="code-window"><div className="window-bar"><div><b/><b/><b/></div><span>devkit / playground</span><span>•••</span></div><div className="code-content"><div className="code-line"><em>const</em> <strong>developer</strong> = {'{'}</div><div className="code-line indent"><i>focus</i>: <q>"building"</q>,</div><div className="code-line indent"><i>busywork</i>: <mark>false</mark>,</div><div className="code-line indent"><i>coffee</i>: <mark>true</mark></div><div className="code-line">{'}'}</div><div className="code-line blank"> </div><div className="code-line"><em>devkit</em>.<strong>makeLifeEasier</strong>()<span className="cursor"/></div></div><div className="window-status"><span><i/> All systems ready</span><span>UTF-8&nbsp; • &nbsp;JavaScript</span></div></div><div className="float-chip chip-a"><Braces size={16}/> JSON ready</div><div className="float-chip chip-b"><ShieldCheck size={16}/> Private by design</div><div className="hero-glow"/></div></section>
-        <section className="stats-strip"><div><strong>04</strong><span>Useful tools</span></div><div><strong>0</strong><span>Sign-ups required</span></div><div><strong>100%</strong><span>Browser-side processing</span></div><div><strong>∞</strong><span>Things to build</span></div></section>
-        <section className="tools-section" id="tools"><div className="section-heading"><div><div className="eyebrow">THE TOOLBOX</div><h2>Small tools. <span>Big time-savers.</span></h2><p>Pick a tool and get straight to work. No account, no friction.</p></div><div className="search-box"><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a tool..." /></div></div><div className="tool-grid">{filtered.map(t => <button className="tool-card" key={t.id} onClick={() => choose(t)}><div className="tool-card-top"><span className="tool-icon"><t.icon size={21}/></span>{t.tag && <span className="tool-tag">{t.tag}</span>}<ArrowUpRight className="card-arrow" size={17}/></div><h3>{t.name}</h3><p>{t.desc}</p><span className="card-category">{t.category}</span></button>)}</div>{filtered.length === 0 && <div className="empty-search">No tools match “{query}”. Try another search.</div>}<div className="coming-soon"><span className="coming-icon"><Terminal size={19}/></span><div><strong>More tools are on the way</strong><p>Regex tester, SQL formatter, timestamp converter and more.</p></div><span className="soon-label">IN THE WORKS</span></div></section>
+        <section className="stats-strip"><div><strong>07</strong><span>Useful tools</span></div><div><strong>0</strong><span>Sign-ups required</span></div><div><strong>100%</strong><span>Browser-side processing</span></div><div><strong>∞</strong><span>Things to build</span></div></section>
+        <section className="tools-section" id="tools"><div className="section-heading"><div><div className="eyebrow">THE TOOLBOX</div><h2>Small tools. <span>Big time-savers.</span></h2><p>Pick a tool and get straight to work. No account, no friction.</p></div><div className="search-box"><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a tool..." /></div></div><div className="tool-grid">{filtered.map(t => <button className="tool-card" key={t.id} onClick={() => choose(t)}><div className="tool-card-top"><span className="tool-icon"><t.icon size={21}/></span>{t.tag && <span className="tool-tag">{t.tag}</span>}<ArrowUpRight className="card-arrow" size={17}/></div><h3>{t.name}</h3><p>{t.desc}</p><span className="card-category">{t.category}</span></button>)}</div>{filtered.length === 0 && <div className="empty-search">No tools match “{query}”. Try another search.</div>}<div className="coming-soon"><span className="coming-icon"><Terminal size={19}/></span><div><strong>More tools are on the way</strong><p>SQL formatter, HTML/CSS playground and more.</p></div><span className="soon-label">IN THE WORKS</span></div></section>
         <section className="why-section" id="why"><div className="why-intro"><div className="eyebrow">BUILT FOR YOUR FLOW</div><h2>Tools should help you build.<br/><span>Not get in the way.</span></h2><p>DevKit keeps everyday developer tasks simple. Open a tool, do the work, get back to what matters.</p></div><div className="why-grid"><div><Zap/><h3>Instant by design</h3><p>No server round-trips. Results appear as soon as you run a tool.</p></div><div><LockKeyhole/><h3>Private by default</h3><p>Your data stays in your browser. We don't upload your inputs.</p></div><div><Globe/><h3>Ready anywhere</h3><p>A clean, responsive toolbox that works on desktop and mobile.</p></div></div></section>
       </> : <><button className="back-link" onClick={() => setActive(null)}>← All tools</button><ToolWorkspace key={active.id} tool={active}/></>}
     </main>
