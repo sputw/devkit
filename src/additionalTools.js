@@ -76,7 +76,7 @@ case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case '
  const objectType=(objects,suggested)=>{
   const name=uniqueType(suggested),keys=[...new Set(objects.flatMap(o=>Object.keys(o)))],fields=keys.map(key=>{
    const vals=objects.filter(o=>Object.prototype.hasOwnProperty.call(o,key)).map(o=>o[key]);
-   return {key,name:fieldName(key,target==='go'?'pascal':target==='java'||target==='csharp'?'pascal':'camel'),type:infer(vals,name+pascal(key)),optional:vals.length<objects.length};
+   return {key,name:fieldName(key,target==='go'?'pascal':target==='java'||target==='csharp'?'pascal':'camel'),type:infer(vals,pascal(key)),optional:vals.length<objects.length};
   });
   definitions.push({name,fields});
   return target==='zod'?name+'Schema':name;
@@ -88,7 +88,7 @@ case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case '
   let mapped=nonNull.map(k=>{
    if(k==='object')return objectType(present.filter(v=>v&&typeof v==='object'&&!Array.isArray(v)),suggested||'Nested');
    if(k==='array'){
-    const items=present.filter(Array.isArray).flat(),inner=infer(items,(suggested||'Item')+'Item');
+    const items=present.filter(Array.isArray).flat(),inner=infer(items,suggested?String(suggested).replace(/s$/,''):'Item');
     if(target==='zod')return 'z.array('+inner+')';
     if(target==='go')return '[]'+inner;
     if(target==='python')return 'list['+inner+']';

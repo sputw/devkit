@@ -136,19 +136,19 @@ test('JSON converters include language-appropriate parse and serialization examp
  }
 });
 
-test('original JSON converters infer nested containers, mixed arrays, and null values safely', async () => {
+test('original JSON converters infer nested models, mixed arrays, and null values safely', async () => {
  const sample=JSON.stringify({profile:{name:'Ada',active:true,preferences:{theme:'dark'}},mixed:[1,'two',false,null,{enabled:true}],scores:[1,2.5,3],optional:null});
  const checks=[
-  ['json-typescript','Record<string, unknown>','Array<number | string | boolean | Record<string, unknown> | null>'],
-  ['json-go','map[string]interface{}','[]interface{}'],
-  ['json-python','dict[str, Any]','list[Any | None]'],
-  ['json-java','Map<String, Object>','List<Object>'],
-  ['json-csharp','JsonElement','List<JsonElement>'],
-  ['json-kotlin','Map<String, Any?>','List<Any?>'],
-  ['json-php','array','array'],
-  ['json-zod','z.record(z.unknown())','z.union(']
+  ['json-typescript','interface Profile','Array<number | string | boolean | Mixed | null>'],
+  ['json-go','type Profile struct','[]interface{}'],
+  ['json-python','class Profile:','list[Any | None]'],
+  ['json-java','record Profile(','List<Object>'],
+  ['json-csharp','record Profile(','List<JsonElement>'],
+  ['json-kotlin','data class Profile(','List<Any?>'],
+  ['json-php','class Profile','array'],
+  ['json-zod','ProfileSchema','z.union(']
  ];
- for(const [id,nested,mixed] of checks){const output=await runAdditionalTool(id,sample);assert.ok(output.includes(nested),id+' should represent nested JSON objects');assert.ok(output.includes(mixed),id+' should represent mixed-type arrays');}
+ for(const [id,nested,mixed] of checks){const output=await runAdditionalTool(id,sample);assert.ok(output.includes(nested),id+' should generate a nested model');assert.ok(output.includes(mixed),id+' should represent mixed-type arrays');}
 });
 
 test('original JSON converters generate named nested models and object-array item models', async () => {
