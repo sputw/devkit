@@ -145,7 +145,7 @@ export async function generateSeoPages(distDir = path.resolve('dist')) {
       inLanguage: 'en',
       url: canonical
     }).replaceAll('<', '\\u003c')
-    const fallbackContent = `<main class="seo-fallback" aria-label="Tool information">
+    const fallbackContent = `<section class="seo-fallback" aria-label="Tool information">
       <article>
         <p class="eyebrow">DEVKIT DEVELOPER TOOL</p>
         <h1>${escapeHtml(tool.name)}</h1>
@@ -160,7 +160,7 @@ export async function generateSeoPages(distDir = path.resolve('dist')) {
         <p>DevKit tools process input in your browser by default. Tools that make network requests, such as the API Request Tester, send the request details you provide to the destination you choose. Your browser's security and CORS rules still apply.</p>
         <p><a href="/">Explore all DevKit tools</a></p>
       </article>
-    </main>`
+    </section>`
     const html = template
       .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
       .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${description}" />`)
