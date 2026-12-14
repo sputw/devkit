@@ -54,3 +54,40 @@ test('validates regex size, flags and duplicate flags before worker execution', 
   assert.throws(() => validateRegexInputs('x', 'uv', ''), /cannot be used together/)
   assert.throws(() => validateRegexInputs('x', '', 'x'.repeat(100001)), /too long/)
 })
+
+
+import { countText, convertCase, removeDuplicateLines, generateUuid } from '../src/utils.js'
+
+test('counts Unicode text, whitespace, words and lines accurately', () => {
+  assert.deepEqual(countText('Hello  world\\nDevKit 🚀'), {
+    words: 4,
+    characters: 20,
+    charactersWithoutWhitespace: 16,
+    lines: 2,
+  })
+  assert.deepEqual(countText(''), { words: 0, characters: 0, charactersWithoutWhitespace: 0, lines: 0 })
+  assert.equal(countText('one\\r\\ntwo\\rthree').lines, 3)
+})
+
+test('converts common developer naming cases including acronyms', () => {
+  assert.equal(convertCase('hello world', 'camel'), 'helloWorld')
+  assert.equal(convertCase('HTTP response code', 'pascal'), 'HttpResponseCode')
+  assert.equal(convertCase('myURLParser', 'snake'), 'my_url_parser')
+  assert.equal(convertCase('some_value_here', 'kebab'), 'some-value-here')
+  assert.equal(convertCase('devkit tools', 'title'), 'Devkit Tools')
+  assert.equal(convertCase('DevKit Tools', 'upper'), 'DEV KIT TOOLS')
+  assert.equal(convertCase('DevKit Tools', 'lower'), 'dev kit tools')
+  assert.throws(() => convertCase('hello', 'unknown'), /supported case/)
+})
+
+test('removes duplicate lines while preserving first occurrence and order', () => {
+  assert.equal(removeDuplicateLines('alpha\\nbeta\\nalpha\\ngamma\\nbeta'), 'alpha\\nbeta\\ngamma')
+  assert.equal(removeDuplicateLines('same\\r\\nsame\\r\\n'), 'same')
+  assert.equal(removeDuplicateLines(''), '')
+})
+
+test('generates RFC 4122 version 4 UUIDs', () => {
+  const values = Array.from({ length: 20 }, generateUuid)
+  assert.equal(new Set(values).size, values.length)
+  for (const value of values) assert.match(value, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+})

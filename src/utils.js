@@ -131,3 +131,50 @@ export function compareJson(before, after) {
   walk(before, after)
   return changes
 }
+
+
+export function countText(text) {
+  const trimmed = text.trim()
+  return {
+    words: trimmed ? trimmed.split(/\\s+/u).length : 0,
+    characters: Array.from(text).length,
+    charactersWithoutWhitespace: Array.from(text).filter(char => !/\\s/u.test(char)).length,
+    lines: text ? text.split(/\\r\\n|\\r|\\n/).length : 0,
+  }
+}
+
+function splitWords(text) {
+  return text
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .match(/[\\p{L}\\p{N}]+/gu) || []
+}
+
+export function convertCase(text, style = 'camel') {
+  const words = splitWords(text).map(word => word.toLocaleLowerCase())
+  if (style === 'upper') return words.join(' ').toLocaleUpperCase()
+  if (style === 'lower') return words.join(' ').toLocaleLowerCase()
+  if (style === 'title') return words.map(word => word.charAt(0).toLocaleUpperCase() + word.slice(1)).join(' ')
+  if (style === 'snake') return words.join('_')
+  if (style === 'kebab') return words.join('-')
+  if (style === 'pascal') return words.map(word => word.charAt(0).toLocaleUpperCase() + word.slice(1)).join('')
+  if (style === 'camel') return words.map((word, index) => index === 0 ? word : word.charAt(0).toLocaleUpperCase() + word.slice(1)).join('')
+  throw new Error('Choose a supported case format.')
+}
+
+export function removeDuplicateLines(text) {
+  const seen = new Set()
+  return text.split(/\\r\\n|\\r|\\n/).filter(line => {
+    if (seen.has(line)) return false
+    seen.add(line)
+    return true
+  }).join('\\n')
+}
+
+export function generateUuid() {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Braces, ShieldCheck, Binary, Link2, Search, ArrowUpRight, Github, Copy, Check, Sparkles, Zap, LockKeyhole, Menu, X, ChevronRight, Code2, Terminal, FileJson, Globe, Clock3, Regex, CodeXml } from 'lucide-react'
 import { format as formatSql } from 'sql-formatter'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
-import { parseCsv, csvToObjects, compareJson, validateRegexInputs, runRegexInWorker } from './utils.js'
+import { parseCsv, csvToObjects, compareJson, validateRegexInputs, runRegexInWorker, countText, convertCase, removeDuplicateLines, generateUuid } from './utils.js'
 
 const tools = [
   { id: 'json', name: 'JSON Formatter', desc: 'Format, validate and explore JSON data.', category: 'Formatters', icon: Braces, tag: 'POPULAR' },
@@ -67,10 +67,16 @@ function ToolWorkspace({ tool }) {
   const [method, setMethod] = useState('GET')
   const [headersText, setHeadersText] = useState('{"Accept":"application/json"}')
   const [secret, setSecret] = useState('')
+  const [caseStyle, setCaseStyle] = useState('camel')
+  const [processing, setProcessing] = useState(false)
   const process = async () => {
-    setError(''); setOutput('')
+    setError(''); setOutput(''); setProcessing(true)
     try {
       if (tool.id === 'json') setOutput(JSON.stringify(JSON.parse(input), null, 2))
+      if (tool.id === 'word-count') setOutput(JSON.stringify(countText(input), null, 2))
+      if (tool.id === 'case') setOutput(convertCase(input, caseStyle))
+      if (tool.id === 'dedupe') setOutput(removeDuplicateLines(input))
+      if (tool.id === 'uuid') setOutput(Array.from({ length: 5 }, generateUuid).join('\\n'))
       if (tool.id === 'jwt') {
         const parts = input.trim().split('.')
         if (parts.length !== 3) throw new Error('A JWT must contain three dot-separated parts.')
@@ -174,24 +180,29 @@ function ToolWorkspace({ tool }) {
           setOutput(JSON.stringify({ unixSeconds: Math.floor(date.getTime() / 1000), unixMilliseconds: date.getTime(), isoUtc: date.toISOString() }, null, 2))
         }
       }
-    } catch (e) { setError(e.message || 'Could not process this input.') }
+    } catch (e) {
+      if (e.name === 'AbortError') setError('Request timed out after 15 seconds. Check the URL or try again.')
+      else if (tool.id === 'api-test' && (e instanceof TypeError || /fetch/i.test(e.message || ''))) setError('The request could not be completed. This may be a network or CORS restriction; check the URL and the destination server’s CORS policy.')
+      else setError(e.message || 'Could not process this input.')
+    } finally { setProcessing(false) }
   }
   const copy = async () => { if (!output) return; try { await navigator.clipboard.writeText(output); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { setError('Clipboard access is unavailable. Select and copy the output manually.') } }
   return <section className="workspace">
     <div className="workspace-head"><div><div className="eyebrow">DEVKIT TOOL / {tool.category.toUpperCase()}</div><h2>{tool.name}</h2><p>{tool.desc}</p></div><span className="local-pill"><LockKeyhole size={13}/> Runs locally</span></div>
     {tool.id === 'yaml-json' && <div className="mode-switch"><button className={mode === 'yaml-to-json' ? 'selected' : ''} onClick={() => setMode('yaml-to-json')}>YAML → JSON</button><button className={mode === 'json-to-yaml' ? 'selected' : ''} onClick={() => setMode('json-to-yaml')}>JSON → YAML</button></div>}
     {(tool.id === 'base64' || tool.id === 'url' || tool.id === 'html' || tool.id === 'json-escape') && <div className="mode-switch"><button className={mode === 'encode' ? 'selected' : ''} onClick={() => setMode('encode')}>Encode</button><button className={mode === 'decode' ? 'selected' : ''} onClick={() => setMode('decode')}>Decode</button></div>}
+    {tool.id === 'case' && <div className="regex-options case-options"><label htmlFor="case-style">OUTPUT CASE</label><select id="case-style" value={caseStyle} onChange={e => setCaseStyle(e.target.value)}><option value="camel">camelCase</option><option value="pascal">PascalCase</option><option value="snake">snake_case</option><option value="kebab">kebab-case</option><option value="title">Title Case</option><option value="upper">UPPER CASE</option><option value="lower">lower case</option></select></div>}
     {tool.id === 'timestamp' && <div className="mode-switch"><button className={mode === 'to-date' ? 'selected' : ''} onClick={() => setMode('to-date')}>Unix → Date</button><button className={mode === 'to-unix' ? 'selected' : ''} onClick={() => setMode('to-unix')}>Date → Unix</button></div>}
-    {tool.id === 'api-test' && <div className="regex-options"><label>HTTP METHOD<select value={method} onChange={e => setMethod(e.target.value)}><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option></select></label><label>HEADERS (JSON)<textarea value={headersText} onChange={e => setHeadersText(e.target.value)} rows={3}/></label>{method !== 'GET' && method !== 'HEAD' && <label>REQUEST BODY<textarea value={testText} onChange={e => setTestText(e.target.value)} rows={3}/></label>}</div>}
+    {tool.id === 'api-test' && <div className="regex-options"><label>HTTP METHOD<select value={method} onChange={e => setMethod(e.target.value)}><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option></select></label><label>HEADERS (JSON)<textarea aria-label="Request headers as JSON" value={headersText} onChange={e => setHeadersText(e.target.value)} rows={3}/></label>{method !== 'GET' && method !== 'HEAD' && <label>REQUEST BODY<textarea aria-label="Request body" value={testText} onChange={e => setTestText(e.target.value)} rows={3}/></label>}</div>}
     {tool.id === 'hmac' && <div className="regex-options"><label>SECRET KEY<input type="password" value={secret} onChange={e => setSecret(e.target.value)} autoComplete="off" /></label></div>}
-    {tool.id === 'json-diff' && <div className="regex-options"><label>COMPARE WITH<textarea value={testText} onChange={e => setTestText(e.target.value)} rows={3}/></label></div>}
-    {tool.id === 'regex' && <div className="regex-options"><label>FLAGS<input value={flags} onChange={e => setFlags(e.target.value)} placeholder="gim" /></label><label>TEST STRING<textarea value={testText} onChange={e => setTestText(e.target.value)} rows={3} /></label></div>}
+    {tool.id === 'json-diff' && <div className="regex-options"><label>COMPARE WITH<textarea aria-label="Second JSON document to compare" value={testText} onChange={e => setTestText(e.target.value)} rows={3}/></label></div>}
+    {tool.id === 'regex' && <div className="regex-options"><label>FLAGS<input value={flags} onChange={e => setFlags(e.target.value)} placeholder="gim" /></label><label>TEST STRING<textarea aria-label="Text to test against the regular expression" value={testText} onChange={e => setTestText(e.target.value)} rows={3} /></label></div>}
     <div className="editor-grid">
-      <div className="editor-panel"><div className="editor-top"><span><span className="dot"/> {tool.id === 'regex' ? 'REGEX PATTERN' : tool.id === 'timestamp' ? 'TIMESTAMP / DATE' : tool.id === 'sql' ? 'SQL QUERY' : tool.id === 'yaml-json' ? (mode === 'yaml-to-json' ? 'YAML INPUT' : 'JSON INPUT') : tool.id === 'hmac' ? 'MESSAGE' : tool.id === 'api-test' ? 'REQUEST URL' : 'INPUT'}</span><button onClick={() => {setInput('');setOutput('');setError('')}}>Clear</button></div><textarea spellCheck="false" value={input} onChange={e => setInput(e.target.value)} placeholder={tool.id === 'regex' ? 'Enter a regular expression, e.g. \\b\\w+\\b' : 'Paste or type your input here...'} /></div>
-      <div className="editor-panel output-panel"><div className="editor-top"><span>OUTPUT</span><button onClick={copy} disabled={!output}>{copied ? <Check size={14}/> : <Copy size={14}/>} {copied ? 'Copied' : 'Copy'}</button></div><pre>{output || <span className="placeholder">Your result will appear here...</span>}</pre></div>
+      <div className="editor-panel"><div className="editor-top"><span><span className="dot"/> {tool.id === 'regex' ? 'REGEX PATTERN' : tool.id === 'timestamp' ? 'TIMESTAMP / DATE' : tool.id === 'sql' ? 'SQL QUERY' : tool.id === 'yaml-json' ? (mode === 'yaml-to-json' ? 'YAML INPUT' : 'JSON INPUT') : tool.id === 'hmac' ? 'MESSAGE' : tool.id === 'api-test' ? 'REQUEST URL' : tool.id === 'case' ? 'SOURCE TEXT' : 'INPUT'}</span><button onClick={() => {setInput('');setOutput('');setError('')}}>Clear</button></div><textarea aria-label={tool.id === 'api-test' ? 'Request URL' : tool.id === 'regex' ? 'Regular expression pattern' : 'Input text'} spellCheck="false" value={input} onChange={e => setInput(e.target.value)} placeholder={tool.id === 'regex' ? 'Enter a regular expression, e.g. \\b\\w+\\b' : 'Paste or type your input here...'} /></div>
+      <div className="editor-panel output-panel"><div className="editor-top"><span>OUTPUT</span><button onClick={copy} disabled={!output}>{copied ? <Check size={14}/> : <Copy size={14}/>} {copied ? 'Copied' : 'Copy'}</button></div><pre role="status" aria-live="polite" aria-atomic="true">{output || <span className="placeholder">Your result will appear here...</span>}</pre></div>
     </div>
     {error && <div className="error-box">{error}</div>}
-    <div className="workspace-actions"><button className="primary-btn" onClick={process}>{tool.id === 'json' ? 'Format & validate' : tool.id === 'jwt' ? 'Decode token' : tool.id === 'timestamp' ? 'Convert timestamp' : tool.id === 'regex' ? 'Test regex' : tool.id === 'sql' ? 'Format SQL' : tool.id === 'api-test' ? 'Send request' : tool.id === 'hmac' ? 'Generate signature' : tool.id === 'yaml-json' ? 'Convert' : mode === 'encode' ? 'Encode' : 'Decode'} <ArrowUpRight size={16}/></button><span> <LockKeyhole size={13}/> Your input never leaves this device.</span></div>
+    <div className="workspace-actions"><button className="primary-btn" onClick={process} disabled={processing}>{processing ? 'Working…' : tool.id === 'json' ? 'Format & validate' : tool.id === 'jwt' ? 'Decode token' : tool.id === 'timestamp' ? 'Convert timestamp' : tool.id === 'regex' ? 'Test regex' : tool.id === 'sql' ? 'Format SQL' : tool.id === 'api-test' ? 'Send request' : tool.id === 'hmac' ? 'Generate signature' : tool.id === 'yaml-json' ? 'Convert' : tool.id === 'uuid' ? 'Generate 5 UUIDs' : tool.id === 'word-count' ? 'Count text' : tool.id === 'case' ? 'Convert case' : tool.id === 'dedupe' ? 'Remove duplicates' : mode === 'encode' ? 'Encode' : 'Decode'} {!processing && <ArrowUpRight size={16}/>}</button><span> <LockKeyhole size={13}/> {tool.id === 'api-test' ? 'Sent directly to the URL above.' : 'Your input never leaves this device.'}</span></div>
     {tool.id === 'api-test' && <p className="security-note">Browser security may block requests to servers that do not allow cross-origin (CORS) access. This tool does not bypass CORS or server authentication.</p>}
     {tool.id === 'jwt' && <p className="security-note">Security note: Never share live access tokens. Decoding reveals claims but does not prove that a token is authentic.</p>}
   </section>

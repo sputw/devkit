@@ -14,3 +14,9 @@
 .tool-seo-content details p{margin-bottom:0}
 .related-tools>div{display:flex;gap:10px;flex-wrap:wrap}
 .related-tools a{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid #29364a;border-radius:7px;color:var(--accent);font-size:11px}
+
+.case-options{grid-template-columns:120px minmax(0,1fr);align-items:center}
+.editor-panel textarea:focus-visible,.regex-options input:focus-visible,.regex-options textarea:focus-visible,.regex-options select:focus-visible,.editor-top button:focus-visible,.mode-switch button:focus-visible,.primary-btn:focus-visible,.back-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.primary-btn:disabled{opacity:.65;cursor:wait;transform:none}
+.editor-panel pre[role="status"]{overflow-wrap:anywhere}
+@media(max-width:650px){.case-options{grid-template-columns:1fr}.mode-switch{overflow-x:auto;max-width:100%;padding-bottom:4px}.mode-switch button{white-space:nowrap;flex-shrink:0}.workspace-head{flex-wrap:wrap}.editor-top{min-height:44px}}
