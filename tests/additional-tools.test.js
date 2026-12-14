@@ -325,3 +325,12 @@ test('IPv4 conversion and subnet calculator enforce strict dotted-decimal input 
   assert.equal(single.firstUsable, '192.0.2.10')
   assert.equal(single.lastUsable, '192.0.2.10')
 })
+
+
+test('date calculator rejects normalized invalid dates and out-of-range arithmetic', async () => {
+  await assert.rejects(runAdditionalTool('date-calculator', '2026-02-30', '1'), /real calendar date/)
+  await assert.rejects(runAdditionalTool('date-calculator', '14-12-2026', '1'), /YYYY-MM-DD/)
+  await assert.rejects(runAdditionalTool('date-calculator', '2026-12-14', '9007199254740992'), /whole number/)
+  assert.match(await runAdditionalTool('date-calculator', '2024-02-28', '1'), /2024-02-29/)
+  assert.match(await runAdditionalTool('date-calculator', '2024-03-01', '-1'), /2024-02-29/)
+})
