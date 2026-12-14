@@ -268,3 +268,24 @@ test('IPv4 classifier distinguishes public, private, and special-use ranges', as
   await assert.rejects(runAdditionalTool('ip-classifier', '192.168.001.1'), /leading zeros/)
   await assert.rejects(runAdditionalTool('ip-classifier', '256.1.1.1'), /octets/)
 })
+
+
+test('HTTP header analyzer rejects malformed lines and preserves repeated headers', async () => {
+  const output = JSON.parse(await runAdditionalTool('header-analyzer',
+    'HTTP/1.1 200 OK\\nSet-Cookie: a=1\\nSet-Cookie: b=2\\nContent-Security-Policy: default-src \'self\''))
+  assert.deepEqual(output.headers['set-cookie'], ['a=1', 'b=2'])
+  assert.ok(!output.missingSecurityHeaders.includes('content-security-policy'))
+  await assert.rejects(runAdditionalTool('header-analyzer', 'Broken Header'), /Invalid HTTP header/)
+  await assert.rejects(runAdditionalTool('header-analyzer', 'X-Test: bad\\u0000value'), /control characters/)
+})
+
+test('JWT tools reject invalid payload shapes and handle extreme expiry claims safely', async () => {
+  await assert.rejects(runAdditionalTool('jwt-hmac', 'secret\\n[]'), /payload must be a JSON object/)
+  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const token = 'eyJhbGciOiJub25lIn0.' + encode({ exp: 1e100 }) + '.'
+  const result = JSON.parse(await runAdditionalTool('jwt-expiry', token))
+  assert.equal(result.expiresAt, null)
+  assert.equal(result.expiryDateOutOfRange, true)
+  assert.equal(result.signatureVerified, false)
+  await assert.rejects(runAdditionalTool('jwt-expiry', 'a.' + encode([]) + '.c'), /payload must be a JSON object/)
+})
