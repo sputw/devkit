@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Braces, ShieldCheck, Binary, Link2, Search, ArrowUpRight, Github, Copy, Check, Sparkles, Zap, LockKeyhole, Menu, X, ChevronRight, Code2, Terminal, FileJson, Globe, Clock3, Regex, CodeXml } from 'lucide-react'
 import { format as formatSql } from 'sql-formatter'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
+import { parseCsv, csvToObjects, compareJson, validateRegexInputs, runRegexInWorker } from './utils.js'
 
 const tools = [
   { id: 'json', name: 'JSON Formatter', desc: 'Format, validate and explore JSON data.', category: 'Formatters', icon: Braces, tag: 'POPULAR' },
@@ -78,9 +79,9 @@ function ToolWorkspace({ tool }) {
       if (tool.id === 'base64') setOutput(mode === 'encode' ? btoa(String.fromCharCode(...new TextEncoder().encode(input))) : decodeBase64(input.trim()))
       if (tool.id === 'url') setOutput(mode === 'encode' ? encodeURIComponent(input) : decodeURIComponent(input))
       if (tool.id === 'regex') {
-        const regex = new RegExp(input, flags.includes('g') ? flags : flags + 'g')
-        const matches = Array.from(testText.matchAll(regex), match => ({ match: match[0], index: match.index, groups: match.slice(1) }))
-        setOutput(JSON.stringify({ count: matches.length, matches }, null, 2))
+        validateRegexInputs(input, flags, testText)
+        const result = await runRegexInWorker(input, flags, testText)
+        setOutput(JSON.stringify({ count: result.matches.length, matches: result.matches, timedOut: result.timedOut }, null, 2))
       }
       if (tool.id === 'html') {
         if (mode === 'encode') setOutput(input.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;'))
@@ -96,31 +97,61 @@ function ToolWorkspace({ tool }) {
         setOutput([headers.map(quote).join(','), ...rows.map(row => headers.map(key => quote(row[key])).join(','))].join('\n'));
       }
       if (tool.id === 'csv-json') {
-        const parseCsv = text => { const rows=[]; let row=[], cell='', quoted=false; for(let i=0;i<text.length;i++){const ch=text[i]; if(ch==='"' && quoted && text[i+1]==='"'){cell+='"';i++} else if(ch==='"') quoted=!quoted; else if(ch===',' && !quoted){row.push(cell);cell=''} else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(v=>v!==''))rows.push(row);row=[];cell=''} else cell+=ch} row.push(cell);if(row.some(v=>v!==''))rows.push(row);return rows };
-        const rows=parseCsv(input); if(rows.length<2) throw new Error('Include a header row and at least one data row.');
-        const headers=rows[0]; setOutput(JSON.stringify(rows.slice(1).map(row=>Object.fromEntries(headers.map((h,i)=>[h,row[i] ?? '']))),null,2));
+        const rows = parseCsv(input)
+        if (rows.length < 2) throw new Error('Include a header row and at least one data row.')
+        setOutput(JSON.stringify(csvToObjects(rows), null, 2))
       }
       if (tool.id === 'json-diff') {
-        const left=JSON.parse(input), right=JSON.parse(testText), changes=[];
-        const walk=(a,b,path='$')=>{
-          if (JSON.stringify(a) === JSON.stringify(b)) return;
-          if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
-            for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) walk(a[key], b[key], path + '.' + key);
-          } else changes.push({path, before: a ?? null, after: b ?? null});
-        };
-        walk(left, right);
-        setOutput(JSON.stringify({different: changes.length > 0, changes}, null, 2));
+        const changes = compareJson(JSON.parse(input), JSON.parse(testText))
+        setOutput(JSON.stringify({ different: changes.length > 0, changeCount: changes.length, changes }, null, 2))
       }
-      if (tool.id === 'url-parser') { const u = new URL(input); setOutput(JSON.stringify({ href: u.href, origin: u.origin, protocol: u.protocol, hostname: u.hostname, port: u.port, pathname: u.pathname, search: u.search, hash: u.hash, parameters: Object.fromEntries(u.searchParams) }, null, 2)); }
+      if (tool.id === 'url-parser') {
+        const u = new URL(input)
+        const parameters = {}
+        for (const [key, value] of u.searchParams) {
+          if (Object.hasOwn(parameters, key)) parameters[key] = Array.isArray(parameters[key]) ? [...parameters[key], value] : [parameters[key], value]
+          else parameters[key] = value
+        }
+        setOutput(JSON.stringify({ href: u.href, origin: u.origin, protocol: u.protocol, hostname: u.hostname, port: u.port, pathname: u.pathname, search: u.search, hash: u.hash, parameters }, null, 2))
+      }
       if (tool.id === 'yaml-json') setOutput(mode === 'yaml-to-json' ? JSON.stringify(parseYaml(input), null, 2) : stringifyYaml(JSON.parse(input)));
       if (tool.id === 'sql') setOutput(formatSql(input, { language: 'sql', tabWidth: 2, keywordCase: 'upper' }));
       if (tool.id === 'api-test') {
-        const headers = JSON.parse(headersText || '{}');
-        if (!headers || Array.isArray(headers) || typeof headers !== 'object') throw new Error('Headers must be a JSON object.');
-        const response = await fetch(input.trim(), { method, headers, ...(method === 'GET' || method === 'HEAD' ? {} : { body: testText }) });
-        const responseBody = await response.text();
-        let body = responseBody; try { body = JSON.parse(responseBody) } catch {}
-        setOutput(JSON.stringify({ status: response.status, statusText: response.statusText, ok: response.ok, headers: Object.fromEntries(response.headers.entries()), body }, null, 2));
+        const url = new URL(input.trim())
+        if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Use an HTTP or HTTPS URL.')
+        const headerObject = JSON.parse(headersText || '{}')
+        if (!headerObject || Array.isArray(headerObject) || typeof headerObject !== 'object') throw new Error('Headers must be a JSON object.')
+        const headers = new Headers(headerObject)
+        const controller = new AbortController()
+        const startedAt = performance.now()
+        const timeout = setTimeout(() => controller.abort(), 15000)
+        try {
+          const response = await fetch(url, { method, headers, signal: controller.signal, ...(method === 'GET' || method === 'HEAD' ? {} : { body: testText }) })
+          const reader = response.body?.getReader()
+          const decoder = new TextDecoder()
+          let responseBody = '', received = 0, truncated = false
+          if (reader) {
+            while (true) {
+              const { done, value } = await reader.read()
+              if (done) break
+              received += value.byteLength
+              if (received > 1024 * 1024) {
+                const remaining = Math.max(0, 1024 * 1024 - (received - value.byteLength))
+                responseBody += decoder.decode(value.slice(0, remaining), { stream: true })
+                truncated = true
+                await reader.cancel()
+                break
+              }
+              responseBody += decoder.decode(value, { stream: true })
+            }
+            responseBody += decoder.decode()
+          }
+          let body = responseBody
+          try { body = JSON.parse(responseBody) } catch {}
+          setOutput(JSON.stringify({ status: response.status, statusText: response.statusText, ok: response.ok, durationMs: Math.round(performance.now() - startedAt), responseBytesRead: received, truncated, headers: Object.fromEntries(response.headers.entries()), body }, null, 2))
+        } finally {
+          clearTimeout(timeout)
+        }
       }
       if (tool.id === 'hmac') {
         if (!secret) throw new Error('Enter a secret key.');
@@ -145,7 +176,7 @@ function ToolWorkspace({ tool }) {
       }
     } catch (e) { setError(e.message || 'Could not process this input.') }
   }
-  const copy = async () => { if (!output) return; await navigator.clipboard.writeText(output); setCopied(true); setTimeout(() => setCopied(false), 1500) }
+  const copy = async () => { if (!output) return; try { await navigator.clipboard.writeText(output); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { setError('Clipboard access is unavailable. Select and copy the output manually.') } }
   return <section className="workspace">
     <div className="workspace-head"><div><div className="eyebrow">DEVKIT TOOL / {tool.category.toUpperCase()}</div><h2>{tool.name}</h2><p>{tool.desc}</p></div><span className="local-pill"><LockKeyhole size={13}/> Runs locally</span></div>
     {tool.id === 'yaml-json' && <div className="mode-switch"><button className={mode === 'yaml-to-json' ? 'selected' : ''} onClick={() => setMode('yaml-to-json')}>YAML → JSON</button><button className={mode === 'json-to-yaml' ? 'selected' : ''} onClick={() => setMode('json-to-yaml')}>JSON → YAML</button></div>}
