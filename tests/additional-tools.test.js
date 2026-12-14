@@ -236,3 +236,13 @@ test('remaining JSON converters infer optional fields across object-array sample
   assert.ok(output.includes(marker),id+' should retain the required model field or default behavior');
  }
 });
+
+
+test('random number generator respects requested bounds across negative and full-width ranges', async () => {
+  const values = (await runAdditionalTool('random-number', '-10,10,100')).split('\n').map(Number)
+  assert.equal(values.length, 100)
+  assert.ok(values.every(value => Number.isInteger(value) && value >= -10 && value <= 10))
+  const fullWidth = (await runAdditionalTool('random-number', '0,4294967295,5')).split('\\n').map(Number)
+  assert.equal(fullWidth.length, 5)
+  assert.ok(fullWidth.every(value => Number.isInteger(value) && value >= 0 && value <= 4294967295))
+})

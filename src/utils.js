@@ -14,6 +14,9 @@ export function runRegexInWorker(pattern, flags, testText, timeoutMs = 1000) {
   if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL.createObjectURL !== 'function') {
     return Promise.reject(new Error('This browser does not support the isolated regex runner.'))
   }
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return Promise.reject(new Error('Regex timeout must be a positive number of milliseconds.'))
+  }
   const workerSource = `
     self.onmessage = ({ data }) => {
       try {
@@ -30,18 +33,38 @@ export function runRegexInWorker(pattern, flags, testText, timeoutMs = 1000) {
       }
     }
   `
-  const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
-  const worker = new Worker(url)
   return new Promise((resolve, reject) => {
-    const cleanup = () => { clearTimeout(timer); worker.terminate(); URL.revokeObjectURL(url) }
-    const timer = setTimeout(() => { cleanup(); reject(new Error('Regex execution exceeded 1 second and was stopped. Try a simpler pattern or shorter test string.')) }, timeoutMs)
-    worker.onmessage = ({ data }) => {
-      cleanup()
-      if (data.error) reject(new Error(data.error))
-      else resolve({ matches: data.matches, timedOut: false })
+    let url
+    let worker
+    let timer
+    let settled = false
+    const cleanup = () => {
+      if (timer !== undefined) clearTimeout(timer)
+      if (worker) worker.terminate()
+      if (url) URL.revokeObjectURL(url)
     }
-    worker.onerror = () => { cleanup(); reject(new Error('The isolated regex runner failed. Check your pattern and try again.')) }
-    worker.postMessage({ pattern, flags, text: testText })
+    const fail = error => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(error)
+    }
+    try {
+      url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
+      worker = new Worker(url)
+      timer = setTimeout(() => fail(new Error(`Regex execution exceeded ${timeoutMs} ms and was stopped. Try a simpler pattern or shorter test string.`)), timeoutMs)
+      worker.onmessage = ({ data }) => {
+        if (settled) return
+        settled = true
+        cleanup()
+        if (data.error) reject(new Error(data.error))
+        else resolve({ matches: data.matches, timedOut: false })
+      }
+      worker.onerror = () => fail(new Error('The isolated regex runner failed. Check your pattern and try again.'))
+      worker.postMessage({ pattern, flags, text: testText })
+    } catch {
+      fail(new Error('The isolated regex runner could not start. Check browser worker support and try again.'))
+    }
   })
 }
 

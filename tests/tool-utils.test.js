@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseCsv, csvToObjects, compareJson, validateRegexInputs } from '../src/utils.js'
+import { parseCsv, csvToObjects, compareJson, validateRegexInputs, runRegexInWorker } from '../src/utils.js'
 
 test('parses quoted CSV fields, escaped quotes, embedded newlines, CRLF and BOM', () => {
   const rows = parseCsv('\uFEFFname,note,city\r\nAda,"said ""hello""",London\r\nLinus,"line one\r\nline two",Helsinki\r\n')
@@ -97,3 +97,23 @@ test('registers 77 additional developer utilities with unique IDs',()=>{assert.e
 
 
 test('additional date, color, network, and cURL tools handle sample inputs',async()=>{assert.match(await runAdditionalTool('color-converter','#fff'),/#ffffff/);assert.match(await runAdditionalTool('aspect-ratio','1920x1080'),/16:9/);assert.match(await runAdditionalTool('date-calculator','2026-12-14','7'),/2026-12-21/);assert.match(await runAdditionalTool('ip-subnet','192.168.1.10/24'),/192.168.1.0/);assert.match(await runAdditionalTool('curl-converter','curl -X POST https://api.example.com -H "Accept: application/json"'),/POST/)})
+
+
+test('regex worker startup failures are caught and temporary URLs are released', async () => {
+  const originalWorker = globalThis.Worker
+  const originalCreate = URL.createObjectURL
+  const originalRevoke = URL.revokeObjectURL
+  let revoked = 0
+  globalThis.Worker = class { constructor() { throw new Error('worker unavailable') } }
+  URL.createObjectURL = () => 'blob:test-regex-worker'
+  URL.revokeObjectURL = () => { revoked += 1 }
+  try {
+    await assert.rejects(runRegexInWorker('a', '', 'a'), /could not start/)
+    assert.equal(revoked, 1)
+    await assert.rejects(runRegexInWorker('a', '', 'a', 0), /positive number/)
+  } finally {
+    globalThis.Worker = originalWorker
+    URL.createObjectURL = originalCreate
+    URL.revokeObjectURL = originalRevoke
+  }
+})
