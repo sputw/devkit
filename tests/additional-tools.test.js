@@ -68,6 +68,6 @@ test('SQL placeholder conversion ignores literals, identifiers, and comments', a
  assert.match(result.query, /a = \$1/);
  assert.match(result.query, /c = \$2/);
  assert.match(result.query, /'\?'[\s\S]*-- \?[\s\S]*\/\* \? \*\//);
- assert.throws(() => runAdditionalTool('sql-placeholder', "SELECT '?' -- ?"), /No question-mark placeholders/);
- assert.throws(() => runAdditionalTool('sql-placeholder', "SELECT 'unfinished ?"), /Unterminated SQL/);
+ await assert.rejects(runAdditionalTool('sql-placeholder', "SELECT '?' -- ?"), /No question-mark placeholders/);
+ await assert.rejects(runAdditionalTool('sql-placeholder', "SELECT 'unfinished ?"), /Unterminated SQL/);
 });
