@@ -207,7 +207,8 @@ test('JSON converters keep generated field names unique and avoid language keywo
   const output=await runAdditionalTool(id,sample);
   assert.ok(output.includes(first),id+' should retain a safe field identifier');
   assert.ok(output.includes(second),id+' should disambiguate colliding identifiers');
-  assert.ok(output.includes('class_'),id+' should escape a reserved field name');
+  if(id==='json-go')assert.ok(output.includes('Class'), 'Go exported identifiers are not case-sensitive keywords');
+  else assert.ok(output.includes('class_'),id+' should escape a reserved field name');
  }
  const python=await runAdditionalTool('json-python',sample);
  assert.ok(python.indexOf('name: str')<python.indexOf('age: int | None'), 'Python dataclass required fields must precede defaulted optional fields');
