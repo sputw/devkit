@@ -197,7 +197,7 @@ case 'json-rust':case 'json-swift':case 'json-dart':case 'json-ruby':case 'json-
  const mergeObjects=values=>{const out={};for(const value of values)if(value&&typeof value==='object'&&!Array.isArray(value))for(const [k,v] of Object.entries(value)){(out[k]??=[]).push(v)}return out;};
  const build=(objects,typeName)=>{
   const name=uniqueType(typeName), entries=mergeObjects(objects);
-  const fields=[];
+  const fields=[], usedFields=new Set();
   for(const [key,values] of Object.entries(entries)){
    const nonNull=values.filter(v=>v!==null), sample=nonNull[0], allNull=!nonNull.length;
    let childType=null, array=false, nullable=values.some(v=>v===null);
@@ -210,7 +210,10 @@ case 'json-rust':case 'json-swift':case 'json-dart':case 'json-ruby':case 'json-
     if(objects.length)childType=build(objects,pascal(key.replace(/s$/i,'')));
    }
    const kinds=new Set(nonNull.map(kind));
-   fields.push({key,name:fieldName(key,lang==='ruby'||lang==='elixir'?'snake':'camel'),values,sample,nullable,allNull,childType,array,mixed:kinds.size>1});
+   let field=fieldName(key,lang==='ruby'||lang==='elixir'?'snake':'camel'), base=field, suffix=2;
+   while(usedFields.has(field))field=base+'_'+suffix++;
+   usedFields.add(field);
+   fields.push({key,name:field,values,sample,nullable,allNull,childType,array,mixed:kinds.size>1});
   }
   const node={name,fields};declarations.push(node);return name;
  };
