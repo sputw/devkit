@@ -121,27 +121,27 @@ case 'json-rust':case 'json-swift':case 'json-dart':case 'json-ruby':case 'json-
   const primitive={string:{rust:'String',scala:'String',dart:'String',cpp:'std::string',swift:'String',ruby:'String',elixir:'String'},int:{rust:'i64',scala:'Long',dart:'int',cpp:'long long',swift:'Int',ruby:'Integer',elixir:'integer()'},number:{rust:'f64',scala:'Double',dart:'double',cpp:'double',swift:'Double',ruby:'Float',elixir:'float()'},boolean:{rust:'bool',scala:'Boolean',dart:'bool',cpp:'bool',swift:'Bool',ruby:'Boolean',elixir:'boolean()'}};
   return primitive[k]?.[target]||'dynamic';
  };
- const fields=Object.entries(root).map(([key,value])=>({key,name:ident(key,lang==='json-ruby'||lang==='json-elixir'?'snake':'camel'),value}));
+ const fields=Object.entries(root).map(([key,value])=>({key,name:ident(key,lang==='ruby'||lang==='elixir'?'snake':'camel'),value}));
  if(lang==='rust'){
-  return '#[derive(Debug, serde::Serialize, serde::Deserialize)]\\npub struct Root {\\n'+fields.map(({key,name,value})=>(name!==key?'    #[serde(rename = '+JSON.stringify(key)+')]\\n':'')+'    pub '+name+': '+typeOf(value,'rust')+',').join('\\n')+'\\n}';
+  return '#[derive(Debug, serde::Serialize, serde::Deserialize)]\npub struct Root {\n'+fields.map(({key,name,value})=>(name!==key?'    #[serde(rename = '+JSON.stringify(key)+')]\n':'')+'    pub '+name+': '+typeOf(value,'rust')+',').join('\n')+'\n}';
  }
  if(lang==='swift'){
-   const keys=fields.map(({key,name})=>'        case '+name+' = '+JSON.stringify(key)).join('\\n');
-  return 'import Foundation\\n\\nenum JSONValue: Codable {\\n    case string(String), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null\\n    init(from decoder: Decoder) throws {\\n        let c = try decoder.singleValueContainer()\\n        if c.decodeNil() { self = .null }\\n        else if let v = try? c.decode(Bool.self) { self = .bool(v) }\\n        else if let v = try? c.decode(Double.self) { self = .number(v) }\\n        else if let v = try? c.decode(String.self) { self = .string(v) }\\n        else if let v = try? c.decode([String: JSONValue].self) { self = .object(v) }\\n        else if let v = try? c.decode([JSONValue].self) { self = .array(v) }\\n        else { throw DecodingError.dataCorruptedError(in: c, debugDescription: \"Unsupported JSON value\") }\\n    }\\n    func encode(to encoder: Encoder) throws {\\n        var c = encoder.singleValueContainer()\\n        switch self { case .string(let v): try c.encode(v); case .number(let v): try c.encode(v); case .bool(let v): try c.encode(v); case .object(let v): try c.encode(v); case .array(let v): try c.encode(v); case .null: try c.encodeNil() }\\n    }\\n}\\n\\nstruct Root: Codable {\\n'+fields.map(({name})=>'    let '+name+': JSONValue').join('\\n')+'\\n    enum CodingKeys: String, CodingKey {\\n'+keys+'\\n    }\\n}';
+   const keys=fields.map(({key,name})=>'        case '+name+' = '+JSON.stringify(key)).join('\n');
+  return 'import Foundation\n\nenum JSONValue: Codable {\n    case string(String), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null\n    init(from decoder: Decoder) throws {\n        let c = try decoder.singleValueContainer()\n        if c.decodeNil() { self = .null }\n        else if let v = try? c.decode(Bool.self) { self = .bool(v) }\n        else if let v = try? c.decode(Double.self) { self = .number(v) }\n        else if let v = try? c.decode(String.self) { self = .string(v) }\n        else if let v = try? c.decode([String: JSONValue].self) { self = .object(v) }\n        else if let v = try? c.decode([JSONValue].self) { self = .array(v) }\n        else { throw DecodingError.dataCorruptedError(in: c, debugDescription: \"Unsupported JSON value\") }\n    }\n    func encode(to encoder: Encoder) throws {\n        var c = encoder.singleValueContainer()\n        switch self { case .string(let v): try c.encode(v); case .number(let v): try c.encode(v); case .bool(let v): try c.encode(v); case .object(let v): try c.encode(v); case .array(let v): try c.encode(v); case .null: try c.encodeNil() }\n    }\n}\n\nstruct Root: Codable {\n'+fields.map(({name})=>'    let '+name+': JSONValue').join('\n')+'\n    enum CodingKeys: String, CodingKey {\n'+keys+'\n    }\n}';
  }
  if(lang==='dart'){
-  return 'class Root {\\n'+fields.map(({name,value})=>'  final '+typeOf(value,'dart')+' '+name+';').join('\\n')+'\\n\\n  Root({'+fields.map(({name})=>'required this.'+name).join(', ')+'});\\n}';
+  return 'class Root {\n'+fields.map(({name,value})=>'  final '+typeOf(value,'dart')+' '+name+';').join('\n')+'\n\n  Root({'+fields.map(({name})=>'required this.'+name).join(', ')+'});\n}';
  }
  if(lang==='cpp'){
-  return '#pragma once\\n#include <nlohmann/json.hpp>\\n\\nstruct Root {\\n'+fields.map(({name})=>'    nlohmann::json '+name+';').join('\\n')+'\\n};\\n';
+  return '#pragma once\n#include <nlohmann/json.hpp>\n\nstruct Root {\n'+fields.map(({name})=>'    nlohmann::json '+name+';').join('\n')+'\n};\n';
  }
  if(lang==='scala'){
-  return 'case class Root(\\n'+fields.map(({name,value},i)=>'  '+name+': '+typeOf(value,'scala')+(i<fields.length-1?',':'')).join('\\n')+'\\n)';
+  return 'case class Root(\n'+fields.map(({name,value},i)=>'  '+name+': '+typeOf(value,'scala')+(i<fields.length-1?',':'')).join('\n')+'\n)';
  }
  if(lang==='ruby'){
-  return 'Root = Struct.new(\\n'+fields.map(({name})=>'  :'+name).join(',\\n')+',\\n  keyword_init: true\\n)';
+  return 'Root = Struct.new(\n'+fields.map(({name})=>'  :'+name).join(',\n')+',\n  keyword_init: true\n)';
  }
- return 'defmodule Root do\\n  defstruct ['+fields.map(({name})=>':'+name).join(', ')+']\\nend';
+ return 'defmodule Root do\n  defstruct ['+fields.map(({name})=>':'+name).join(', ')+']\nend';
 }
 case 'regex-escape':return Array.from(input).map(c=>'.+*?^$(){}|[]\\'.includes(c)?'\\'+c:c).join('')
 case 'regex-js-literal':{const p=input.split(/\r?\n/),f=p[1]||'';if(!/^[dgimsuvy]*$/.test(f)||new Set(f).size!==f.length||f.includes('u')&&f.includes('v'))throw Error('Invalid or duplicate JavaScript regex flags.');return '/'+(p[0]||'').replaceAll('/','\\/')+'/'+f}
