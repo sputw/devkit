@@ -334,3 +334,14 @@ test('date calculator rejects normalized invalid dates and out-of-range arithmet
   assert.match(await runAdditionalTool('date-calculator', '2024-02-28', '1'), /2024-02-29/)
   assert.match(await runAdditionalTool('date-calculator', '2024-03-01', '-1'), /2024-02-29/)
 })
+
+
+test('MAC formatter accepts supported notations and rejects arbitrary ignored characters', async () => {
+  for (const value of ['a4:5e:60:12:34:56', 'a4-5e-60-12-34-56', 'a45e.6012.3456', 'a45e60123456']) {
+    const result = JSON.parse(await runAdditionalTool('mac-formatter', value))
+    assert.equal(result.colon, 'a4:5e:60:12:34:56')
+  }
+  await assert.rejects(runAdditionalTool('mac-formatter', 'zz:a4:5e:60:12:34:56'), /48-bit MAC/)
+  await assert.rejects(runAdditionalTool('mac-formatter', 'a4:5e:60:12:34'), /48-bit MAC/)
+  await assert.rejects(runAdditionalTool('mac-formatter', 'a4:5e:60:12:34:5g'), /48-bit MAC/)
+})
