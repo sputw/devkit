@@ -23,7 +23,7 @@ function convertSqlPlaceholders(sql){
   const c=sql[i],n=sql[i+1];
   if(state==='single'||state==='double'||state==='backtick'){
    out+=c;
-   const quote=state==='single'?"'":state==='double?'"':'`';
+   const quote=state==='single'?"'":state==='double'?'"':String.fromCharCode(96);
    if(c==='\\'&&i+1<sql.length){out+=sql[++i];continue}
    if(c===quote){if(n===quote){out+=sql[++i]}else state='normal'}
    continue;
@@ -32,7 +32,7 @@ function convertSqlPlaceholders(sql){
   if(state==='line'){out+=c;if(c==='\n'||c==='\r')state='normal';continue}
   if(state==='block'){out+=c;if(c==='*'&&n==='/'){out+=sql[++i];state='normal'}continue}
   if(state==='dollar'){if(sql.startsWith(dollarTag,i)){out+=dollarTag;i+=dollarTag.length-1;state='normal'}else out+=c;continue}
-  if(c==="'"||c==='"'||c==='`'){state=c==="'"?'single':c==='"'?'double':'backtick';out+=c;continue}
+  if(c==="'"||c==='"'||c===String.fromCharCode(96)){state=c==="'"?'single':c==='"'?'double':'backtick';out+=c;continue}
   if(c==='['){state='bracket';out+=c;continue}
   if(c==='-'&&n==='-'){state='line';out+=c+n;i++;continue}
   if(c==='#'){state='line';out+=c;continue}
