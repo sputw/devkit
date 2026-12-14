@@ -98,6 +98,7 @@ function ToolWorkspace({ tool }) {
         walk(left, right);
         setOutput(JSON.stringify({different: changes.length > 0, changes}, null, 2));
       }
+      if (tool.id === 'timestamp') {
         if (mode === 'to-date') {
           if (!/^\\d+(\\.\\d+)?$/.test(input.trim())) throw new Error('Enter a Unix timestamp in seconds or milliseconds.')
           const raw = Number(input.trim())
