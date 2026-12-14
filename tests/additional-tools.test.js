@@ -157,7 +157,7 @@ test('original JSON converters generate named nested models and object-array ite
   orders:[{orderId:1,total:12.5,shipping:{city:'Pune'}},{orderId:2,total:18,shipping:{city:'Delhi',postalCode:'110001'}}]
  });
  const checks=[
-  ['json-typescript','interface User','interface Profile','interface Order','interface Shipping','profile: Profile'],
+  ['json-typescript','interface User','interface Profile','interface Order','interface Shipping','"profile": Profile'],
   ['json-go','type User struct','type Profile struct','type Order struct','type Shipping struct','Profile Profile'],
   ['json-python','class User:','class Profile:','class Order:','class Shipping:','profile: Profile'],
   ['json-java','record User(','record Profile(','record Order(','record Shipping(','Profile profile'],
