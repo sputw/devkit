@@ -7,7 +7,7 @@ import { generateSeoPages, siteOrigin, toolPages, validateToolPages } from '../s
 
 test('defines unique, complete SEO metadata for every published tool', () => {
   const slugs = toolPages.map(tool => tool.slug)
-  assert.equal(slugs.length, 97)
+  assert.equal(slugs.length, 98)
   assert.equal(new Set(slugs).size, slugs.length)
   assert.ok(toolPages.every(tool => tool.name && tool.description.length >= 60))
   assert.equal(validateToolPages(), true)
@@ -25,10 +25,10 @@ test('generates unique crawlable pages with valid metadata, structured data, and
     await mkdir(tempDir, { recursive: true })
     await writeFile(path.join(tempDir, 'index.html'), '<!doctype html><html><head><meta name="description" content="Home" /><title>Home</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>')
     const result = await generateSeoPages(tempDir)
-    assert.equal(result.pages, 97)
+    assert.equal(result.pages, 98)
     const sitemap = await readFile(path.join(tempDir, 'sitemap.xml'), 'utf8')
     const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1])
-    assert.equal(urls.length, 98)
+    assert.equal(urls.length, 99)
     assert.equal(new Set(urls).size, urls.length)
     assert.equal(urls[0], `${siteOrigin}/`)
     for (const tool of toolPages) {

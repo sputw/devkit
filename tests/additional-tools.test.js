@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { additionalTools, runAdditionalTool } from '../src/additionalTools.js'
 
 test('registers 51 additional developer utilities with unique IDs', () => {
-  assert.equal(additionalTools.length, 76)
-  assert.equal(new Set(additionalTools.map(tool => tool.id)).size, 76)
+  assert.equal(additionalTools.length, 77)
+  assert.equal(new Set(additionalTools.map(tool => tool.id)).size, 77)
 })
 
 test('existing additional tools handle representative inputs', async () => {
