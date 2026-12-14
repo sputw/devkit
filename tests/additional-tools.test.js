@@ -164,7 +164,7 @@ test('original JSON converters generate named nested models and object-array ite
   ['json-csharp','record User(','record Profile(','record Order(','record Shipping(','Profile Profile'],
   ['json-kotlin','data class User(','data class Profile(','data class Order(','data class Shipping(','val profile: Profile'],
   ['json-php','class User','class Profile','class Order','class Shipping','Profile $profile'],
-  ['json-zod','UserSchema','ProfileSchema','OrderSchema','ShippingSchema','profile: ProfileSchema']
+  ['json-zod','UserSchema','ProfileSchema','OrderSchema','ShippingSchema','"profile": ProfileSchema']
  ];
  for(const [id,...needles] of checks){const output=await runAdditionalTool(id,sample);for(const needle of needles)assert.ok(output.includes(needle),id+' should include '+needle);}
 });

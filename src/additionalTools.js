@@ -146,7 +146,7 @@ case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case '
  if(target==='csharp')return 'using System.Collections.Generic;\nusing System.Text.Json;\n\n'+output.join('\n\n');
  if(target==='kotlin')return output.join('\n\n');
  if(target==='php')return '<?php\n\n'+output.join('\n\n');
- return 'import { z } from "zod";\n\n'+output.join('\n\n')+'\n\nexport const RootSchema = '+rootName+';';
+ return 'import { z } from "zod";\n\n'+output.join('\n\n');
 }
 case 'graphql-format':{let d=0,q=false,t='',o='';for(let i=0;i<input.length;i++){const c=input[i];if(c==='"'&&input[i-1]!=='\\')q=!q;if(!q&&['{','}','(',')'].includes(c)){if(t.trim())o+='  '.repeat(d)+t.trim()+'\n';t='';if(c==='}'||c===')')d=Math.max(0,d-1);o+='  '.repeat(d)+c+'\n';if(c==='{'||c==='(')d++}else if(!q&&c===',')t+=' ';else t+=c}if(t.trim())o+='  '.repeat(d)+t.trim();return o.trim()}
 case 'cron-validator':{const f=input.trim().split(/\s+/),r=[[0,59],[0,23],[1,31],[1,12],[0,7]];if(f.length!==5)throw Error('Use five cron fields.');f.forEach((x,i)=>{if(!/^[0-9*/,-]+$/.test(x))throw Error('Unsupported cron syntax.');for(const n of x.match(/\d+/g)||[])if(+n<r[i][0]||+n>r[i][1])throw Error('Cron field out of range.')});return json({valid:true,minute:f[0],hour:f[1],dayOfMonth:f[2],month:f[3],dayOfWeek:f[4],note:'Basic five-field syntax only.'})}
