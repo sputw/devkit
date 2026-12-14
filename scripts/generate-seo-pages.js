@@ -25,7 +25,7 @@ export const toolPages = [
   ['yaml-json', 'YAML to JSON & JSON to YAML Converter', 'Convert YAML configuration into formatted JSON or transform JSON into YAML. Validate input while moving data between common configuration formats.'],
   ['sql', 'SQL Formatter', 'Format SQL queries with consistent indentation and uppercase keywords. Make joins, filters, and nested clauses easier to review.'],
   ['api-test', 'API Request Tester', 'Send HTTP requests from your browser and inspect response status, headers, duration, and body. Custom requests remain subject to CORS and destination-server rules.'],
-  ['hmac', 'HMAC-SHA256 Generator', 'Create HMAC-SHA256 message authentication codes from a message and secret key using the browser Web Crypto API. Compare hexadecimal and Base64 output formats.']
+  ['hmac', 'HMAC-SHA256 Generator', 'Create HMAC-SHA256 message authentication codes from a message and secret key using the browser Web Crypto API. Compare hexadecimal and Base64 output formats.'],
   ['xml-format', 'XML Formatter & Validator', 'Validate XML syntax and pretty-print nested elements. A free browser-based utility for developers.'],
   ['html-format', 'HTML Formatter', 'Format HTML markup with readable indentation. A free browser-based utility for developers.'],
   ['css-format', 'CSS Formatter', 'Format CSS rules and declarations for readability. A free browser-based utility for developers.'],

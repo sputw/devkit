@@ -1,3 +1,5 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
 
 import { additionalTools, runAdditionalTool } from '../src/additionalTools.js'
 test('registers 25 additional developer utilities with unique slugs',()=>{assert.equal(additionalTools.length,25);assert.equal(new Set(additionalTools.map(x=>x.id)).size,25)})
