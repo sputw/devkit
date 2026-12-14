@@ -51,7 +51,7 @@ function ToolWorkspace({ tool }) {
   const [error, setError] = useState('')
   const [mode, setMode] = useState(tool.id === 'timestamp' ? 'to-date' : 'encode')
   const [copied, setCopied] = useState(false)
-  const [testText, setTestText] = useState('Build with DevKit. Test your regex here.')
+  const [testText, setTestText] = useState(tool.id === 'json-diff' ? '{\n  "name": "DevKit",\n  "tools": 18\n}' : 'Build with DevKit. Test your regex here.')
   const [flags, setFlags] = useState('gi')
   const process = () => {
     setError(''); setOutput('')
