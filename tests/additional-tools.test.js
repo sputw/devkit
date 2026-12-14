@@ -301,3 +301,27 @@ test('SQL IN builder handles quoted commas, escaped quotes, and numeric values',
   await assert.rejects(runAdditionalTool('sql-in', 'one,,two'), /Empty values/)
   await assert.rejects(runAdditionalTool('sql-in', "'value'x"), /Unexpected characters/)
 })
+
+
+test('IPv4 conversion and subnet calculator enforce strict dotted-decimal input and CIDR edges', async () => {
+  const converted = JSON.parse(await runAdditionalTool('ipv4-converter', '255.255.255.255'))
+  assert.equal(converted.integer, 4294967295)
+  assert.equal(converted.hex, '0xffffffff')
+  assert.equal(converted.binary, '11111111.11111111.11111111.11111111')
+  for (const invalid of ['192..1.1', '192.168.1', '192.168.001.1', '256.1.1.1']) {
+    await assert.rejects(runAdditionalTool('ipv4-converter', invalid))
+    await assert.rejects(runAdditionalTool('ip-subnet', invalid + '/24'))
+  }
+  const zero = JSON.parse(await runAdditionalTool('ip-subnet', '192.168.1.1/0'))
+  assert.equal(zero.network, '0.0.0.0')
+  assert.equal(zero.broadcast, '255.255.255.255')
+  assert.equal(zero.totalAddresses, 4294967296)
+  const pointToPoint = JSON.parse(await runAdditionalTool('ip-subnet', '192.0.2.10/31'))
+  assert.equal(pointToPoint.usableHosts, 2)
+  assert.equal(pointToPoint.firstUsable, '192.0.2.10')
+  assert.equal(pointToPoint.lastUsable, '192.0.2.11')
+  const single = JSON.parse(await runAdditionalTool('ip-subnet', '192.0.2.10/32'))
+  assert.equal(single.usableHosts, 1)
+  assert.equal(single.firstUsable, '192.0.2.10')
+  assert.equal(single.lastUsable, '192.0.2.10')
+})
