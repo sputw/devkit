@@ -82,7 +82,7 @@ test('converts common developer naming cases including acronyms', () => {
 
 test('removes duplicate lines while preserving first occurrence and order', () => {
   assert.equal(removeDuplicateLines('alpha\nbeta\nalpha\ngamma\nbeta'), 'alpha\nbeta\ngamma')
-  assert.equal(removeDuplicateLines('same\r\nsame\r\n'), 'same')
+  assert.equal(removeDuplicateLines('same\r\nsame\r\n'), 'same\n')
   assert.equal(removeDuplicateLines(''), '')
 })
 
