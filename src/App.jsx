@@ -1,0 +1,73 @@
+import { useMemo, useState } from 'react'
+import { Braces, ShieldCheck, Binary, Link2, Search, ArrowUpRight, Github, Copy, Check, Sparkles, Zap, LockKeyhole, Menu, X, ChevronRight, Code2, Terminal, FileJson, Globe, Clock3 } from 'lucide-react'
+
+const tools = [
+  { id: 'json', name: 'JSON Formatter', desc: 'Format, validate and explore JSON data.', category: 'Formatters', icon: Braces, tag: 'POPULAR' },
+  { id: 'jwt', name: 'JWT Decoder', desc: 'Decode JSON Web Tokens and inspect claims.', category: 'Encoders & Decoders', icon: ShieldCheck, tag: 'NO SIGN-IN' },
+  { id: 'base64', name: 'Base64 Converter', desc: 'Encode and decode Base64 strings instantly.', category: 'Encoders & Decoders', icon: Binary },
+  { id: 'url', name: 'URL Encoder', desc: 'Encode or decode URL components safely.', category: 'Encoders & Decoders', icon: Link2 },
+]
+const samples = {
+  json: '{\n  "name": "DevKit",\n  "version": 1,\n  "fast": true,\n  "features": ["format", "validate"]\n}',
+  jwt: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkRldktpdCIsImlhdCI6MTUxNjIzOTAyMn0.signature',
+  base64: 'SGVsbG8sIERldktpdCEg8J+Yig==',
+  url: 'https://example.com/search?q=hello world&category=developer tools'
+}
+function decodeBase64(value) {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/')
+  const binary = atob(normalized)
+  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0))
+  return new TextDecoder().decode(bytes)
+}
+function ToolWorkspace({ tool }) {
+  const [input, setInput] = useState(samples[tool.id])
+  const [output, setOutput] = useState('')
+  const [error, setError] = useState('')
+  const [mode, setMode] = useState('encode')
+  const [copied, setCopied] = useState(false)
+  const process = () => {
+    setError(''); setOutput('')
+    try {
+      if (tool.id === 'json') setOutput(JSON.stringify(JSON.parse(input), null, 2))
+      if (tool.id === 'jwt') {
+        const parts = input.trim().split('.')
+        if (parts.length !== 3) throw new Error('A JWT must contain three dot-separated parts.')
+        setOutput(JSON.stringify({ header: JSON.parse(decodeBase64(parts[0])), payload: JSON.parse(decodeBase64(parts[1])), note: 'This decodes the token locally. It does not verify its signature.' }, null, 2))
+      }
+      if (tool.id === 'base64') setOutput(mode === 'encode' ? btoa(String.fromCharCode(...new TextEncoder().encode(input))) : decodeBase64(input.trim()))
+      if (tool.id === 'url') setOutput(mode === 'encode' ? encodeURIComponent(input) : decodeURIComponent(input))
+    } catch (e) { setError(e.message || 'Could not process this input.') }
+  }
+  const copy = async () => { if (!output) return; await navigator.clipboard.writeText(output); setCopied(true); setTimeout(() => setCopied(false), 1500) }
+  return <section className="workspace">
+    <div className="workspace-head"><div><div className="eyebrow">DEVKIT TOOL / {tool.category.toUpperCase()}</div><h2>{tool.name}</h2><p>{tool.desc}</p></div><span className="local-pill"><LockKeyhole size={13}/> Runs locally</span></div>
+    {(tool.id === 'base64' || tool.id === 'url') && <div className="mode-switch"><button className={mode === 'encode' ? 'selected' : ''} onClick={() => setMode('encode')}>Encode</button><button className={mode === 'decode' ? 'selected' : ''} onClick={() => setMode('decode')}>Decode</button></div>}
+    <div className="editor-grid">
+      <div className="editor-panel"><div className="editor-top"><span><span className="dot"/> INPUT</span><button onClick={() => {setInput('');setOutput('');setError('')}}>Clear</button></div><textarea spellCheck="false" value={input} onChange={e => setInput(e.target.value)} placeholder="Paste or type your input here..." /></div>
+      <div className="editor-panel output-panel"><div className="editor-top"><span>OUTPUT</span><button onClick={copy} disabled={!output}>{copied ? <Check size={14}/> : <Copy size={14}/>} {copied ? 'Copied' : 'Copy'}</button></div><pre>{output || <span className="placeholder">Your result will appear here...</span>}</pre></div>
+    </div>
+    {error && <div className="error-box">{error}</div>}
+    <div className="workspace-actions"><button className="primary-btn" onClick={process}>{tool.id === 'json' ? 'Format & validate' : tool.id === 'jwt' ? 'Decode token' : mode === 'encode' ? 'Encode' : 'Decode'} <ArrowUpRight size={16}/></button><span> <LockKeyhole size={13}/> Your input never leaves this device.</span></div>
+    {tool.id === 'jwt' && <p className="security-note">Security note: Never share live access tokens. Decoding reveals claims but does not prove that a token is authentic.</p>}
+  </section>
+}
+export default function App() {
+  const [active, setActive] = useState(null)
+  const [query, setQuery] = useState('')
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const filtered = useMemo(() => tools.filter(t => (t.name + t.desc + t.category).toLowerCase().includes(query.toLowerCase())), [query])
+  const choose = t => { setActive(t); setMobileOpen(false); window.scrollTo({top: 0, behavior: 'smooth'}) }
+  return <div className="app-shell">
+    <header className="topbar"><a className="brand" href="#" onClick={() => setActive(null)}><span className="brand-mark"><Code2 size={20}/></span>dev<span>kit</span><i>.</i></a><nav><a href="#tools">Tools</a><a href="#why">Why DevKit</a><a href="https://github.com/sputw/devkit" target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={13}/></a></nav><button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button><a className="top-cta" href="#tools">Explore tools <ArrowUpRight size={14}/></a></header>
+    {mobileOpen && <div className="mobile-nav"><a href="#tools" onClick={() => setMobileOpen(false)}>Tools</a><a href="#why" onClick={() => setMobileOpen(false)}>Why DevKit</a><a href="https://github.com/sputw/devkit">GitHub</a></div>}
+    <main>
+      {!active ? <>
+        <section className="hero"><div className="hero-copy"><div className="availability"><span/> YOUR EVERYDAY DEVELOPER TOOLBOX</div><h1>Less busywork.<br/><span>More building.</span></h1><p className="hero-sub">The little tools that make a developer's day easier. Fast, free, and private by design.</p><div className="hero-actions"><a className="primary-btn" href="#tools">Explore all tools <ArrowUpRight size={16}/></a><a className="text-link" href="#why">Why DevKit? <ChevronRight size={15}/></a></div><div className="hero-proof"><span><Zap size={15}/> Instant results</span><span><LockKeyhole size={15}/> Browser-based</span><span><Sparkles size={15}/> Free to use</span></div></div><div className="hero-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="code-window"><div className="window-bar"><div><b/><b/><b/></div><span>devkit / playground</span><span>•••</span></div><div className="code-content"><div className="code-line"><em>const</em> <strong>developer</strong> = {'{'}</div><div className="code-line indent"><i>focus</i>: <q>"building"</q>,</div><div className="code-line indent"><i>busywork</i>: <mark>false</mark>,</div><div className="code-line indent"><i>coffee</i>: <mark>true</mark></div><div className="code-line">{'}'}</div><div className="code-line blank"> </div><div className="code-line"><em>devkit</em>.<strong>makeLifeEasier</strong>()<span className="cursor"/></div></div><div className="window-status"><span><i/> All systems ready</span><span>UTF-8&nbsp; • &nbsp;JavaScript</span></div></div><div className="float-chip chip-a"><Braces size={16}/> JSON ready</div><div className="float-chip chip-b"><ShieldCheck size={16}/> Private by design</div><div className="hero-glow"/></div></section>
+        <section className="stats-strip"><div><strong>04</strong><span>Useful tools</span></div><div><strong>0</strong><span>Sign-ups required</span></div><div><strong>100%</strong><span>Browser-side processing</span></div><div><strong>∞</strong><span>Things to build</span></div></section>
+        <section className="tools-section" id="tools"><div className="section-heading"><div><div className="eyebrow">THE TOOLBOX</div><h2>Small tools. <span>Big time-savers.</span></h2><p>Pick a tool and get straight to work. No account, no friction.</p></div><div className="search-box"><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a tool..." /></div></div><div className="tool-grid">{filtered.map(t => <button className="tool-card" key={t.id} onClick={() => choose(t)}><div className="tool-card-top"><span className="tool-icon"><t.icon size={21}/></span>{t.tag && <span className="tool-tag">{t.tag}</span>}<ArrowUpRight className="card-arrow" size={17}/></div><h3>{t.name}</h3><p>{t.desc}</p><span className="card-category">{t.category}</span></button>)}</div>{filtered.length === 0 && <div className="empty-search">No tools match “{query}”. Try another search.</div>}<div className="coming-soon"><span className="coming-icon"><Terminal size={19}/></span><div><strong>More tools are on the way</strong><p>Regex tester, SQL formatter, timestamp converter and more.</p></div><span className="soon-label">IN THE WORKS</span></div></section>
+        <section className="why-section" id="why"><div className="why-intro"><div className="eyebrow">BUILT FOR YOUR FLOW</div><h2>Tools should help you build.<br/><span>Not get in the way.</span></h2><p>DevKit keeps everyday developer tasks simple. Open a tool, do the work, get back to what matters.</p></div><div className="why-grid"><div><Zap/><h3>Instant by design</h3><p>No server round-trips. Results appear as soon as you run a tool.</p></div><div><LockKeyhole/><h3>Private by default</h3><p>Your data stays in your browser. We don't upload your inputs.</p></div><div><Globe/><h3>Ready anywhere</h3><p>A clean, responsive toolbox that works on desktop and mobile.</p></div></div></section>
+      </> : <><button className="back-link" onClick={() => setActive(null)}>← All tools</button><ToolWorkspace key={active.id} tool={active}/></>}
+    </main>
+    <footer><a className="brand footer-brand" href="#"><span className="brand-mark"><Code2 size={17}/></span>dev<span>kit</span><i>.</i></a><span>Made for developers, with less fuss.</span><a href="https://github.com/sputw/devkit" target="_blank" rel="noreferrer"><Github size={15}/> Open source on GitHub <ArrowUpRight size={13}/></a></footer>
+  </div>
+}
