@@ -156,11 +156,11 @@ case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case '
  const ordered=definitions;
  const output=ordered.map(renderDefinition);
  if(target==='ts')return output.join('\n\n');
- if(target==='go')return 'package main\n\n'+output.join('\n\n');
- if(target==='python')return 'from dataclasses import dataclass\nfrom typing import Any, Optional\n\n'+output.join('\n\n');
- if(target==='java')return 'import java.util.*;\n\n'+output.join('\n\n');
- if(target==='csharp')return 'using System.Collections.Generic;\nusing System.Text.Json;\n\n'+output.join('\n\n');
- if(target==='kotlin')return output.join('\n\n');
+ if(target==='go')return 'package main\n\nimport "encoding/json"\n\n'+output.join('\n\n');
+ if(target==='python')return 'from dataclasses import dataclass\nfrom typing import Any\n\n'+output.join('\n\n');
+ if(target==='java')return 'import com.fasterxml.jackson.annotation.JsonProperty;\n\n'+output.join('\n\n');
+ if(target==='csharp')return 'using System.Collections.Generic;\nusing System.Text.Json;\nusing System.Text.Json.Serialization;\n\n'+output.join('\n\n');
+ if(target==='kotlin')return 'import com.fasterxml.jackson.annotation.JsonProperty\n\n'+output.join('\n\n');
  if(target==='php')return '<?php\n\n'+output.join('\n\n');
  return 'import { z } from "zod";\n\n'+output.join('\n\n');
 }
