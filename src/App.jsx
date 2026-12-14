@@ -59,13 +59,13 @@ function ToolWorkspace({ tool }) {
   const [input, setInput] = useState(samples[tool.id])
   const [output, setOutput] = useState('')
   const [error, setError] = useState('')
-  const [mode, setMode] = useState(tool.id === 'timestamp' ? 'to-date' : 'encode')
+  const [mode, setMode] = useState(tool.id === 'timestamp' ? 'to-date' : tool.id === 'yaml-json' ? 'yaml-to-json' : 'encode')
   const [copied, setCopied] = useState(false)
-  const [testText, setTestText] = useState(tool.id === 'json-diff' ? '{\n  "name": "DevKit",\n  "tools": 18\n}' : 'Build with DevKit. Test your regex here.')
+  const [testText, setTestText] = useState(tool.id === 'json-diff' ? '{\n  "name": "DevKit",\n  "tools": 18\n}' : tool.id === 'api-test' ? '{\n  "title": "DevKit API test"\n}' : 'Build with DevKit. Test your regex here.')
   const [flags, setFlags] = useState('gi')
   const [method, setMethod] = useState('GET')
   const [headersText, setHeadersText] = useState('{"Accept":"application/json"}')
-  const [secret, setSecret] = useState('devkit-demo-secret')
+  const [secret, setSecret] = useState('')
   const process = async () => {
     setError(''); setOutput('')
     try {
@@ -161,6 +161,7 @@ function ToolWorkspace({ tool }) {
     </div>
     {error && <div className="error-box">{error}</div>}
     <div className="workspace-actions"><button className="primary-btn" onClick={process}>{tool.id === 'json' ? 'Format & validate' : tool.id === 'jwt' ? 'Decode token' : tool.id === 'timestamp' ? 'Convert timestamp' : tool.id === 'regex' ? 'Test regex' : tool.id === 'sql' ? 'Format SQL' : tool.id === 'api-test' ? 'Send request' : tool.id === 'hmac' ? 'Generate signature' : tool.id === 'yaml-json' ? 'Convert' : mode === 'encode' ? 'Encode' : 'Decode'} <ArrowUpRight size={16}/></button><span> <LockKeyhole size={13}/> Your input never leaves this device.</span></div>
+    {tool.id === 'api-test' && <p className="security-note">Browser security may block requests to servers that do not allow cross-origin (CORS) access. This tool does not bypass CORS or server authentication.</p>}
     {tool.id === 'jwt' && <p className="security-note">Security note: Never share live access tokens. Decoding reveals claims but does not prove that a token is authentic.</p>}
   </section>
 }
