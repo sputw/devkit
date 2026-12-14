@@ -28,7 +28,7 @@ function convertSqlPlaceholders(sql){
    continue;
   }
   if(state==='bracket'){out+=c;if(c===']'){if(n===']')out+=sql[++i];else state='normal'}continue}
-  if(state==='line'){out+=c;if(c==='\\n'||c==='\\r')state='normal';continue}
+  if(state==='line'){out+=c;if(c==='\n'||c==='\r')state='normal';continue}
   if(state==='block'){out+=c;if(c==='*'&&n==='/'){out+=sql[++i];state='normal'}continue}
   if(state==='dollar'){if(sql.startsWith(dollarTag,i)){out+=dollarTag;i+=dollarTag.length-1;state='normal'}else out+=c;continue}
   if(c==="'"||c==='"'||c===String.fromCharCode(96)){state=c==="'"?'single':c==='"'?'double':'backtick';out+=c;continue}
