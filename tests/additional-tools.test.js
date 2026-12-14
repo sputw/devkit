@@ -289,3 +289,15 @@ test('JWT tools reject invalid payload shapes and handle extreme expiry claims s
   assert.equal(result.signatureVerified, false)
   await assert.rejects(runAdditionalTool('jwt-expiry', 'a.' + encode([]) + '.c'), /payload must be a JSON object/)
 })
+
+
+test('SQL IN builder handles quoted commas, escaped quotes, and numeric values', async () => {
+  assert.equal(
+    await runAdditionalTool('sql-in', "'open', 'closed', 4, 'O''Reilly', 'a,b', -2.5"),
+    "IN ('open', 'closed', 4, 'O''Reilly', 'a,b', -2.5)"
+  )
+  assert.equal(await runAdditionalTool('sql-in', 'alpha, beta'), "IN ('alpha', 'beta')")
+  await assert.rejects(runAdditionalTool('sql-in', "'unfinished"), /Unterminated quoted/)
+  await assert.rejects(runAdditionalTool('sql-in', 'one,,two'), /Empty values/)
+  await assert.rejects(runAdditionalTool('sql-in', "'value'x"), /Unexpected characters/)
+})
