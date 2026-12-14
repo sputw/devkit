@@ -2,37 +2,55 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+export const siteOrigin = 'https://devkit-tools.netlify.app'
+
 export const toolPages = [
-  ['json', 'JSON Formatter & Validator', 'Format and validate JSON online for free. Pretty-print objects, check syntax errors and make JSON easier to read.'],
-  ['jwt', 'JWT Decoder', 'Decode JSON Web Tokens online. Inspect JWT headers and payload claims in your browser without sending tokens to a server.'],
-  ['base64', 'Base64 Encoder & Decoder', 'Encode text to Base64 or decode Base64 strings online. Supports UTF-8 text directly in your browser.'],
-  ['url', 'URL Encoder & Decoder', 'Encode and decode URL components online. Safely handle spaces, reserved characters and query parameter values.'],
-  ['regex', 'Regular Expression Tester', 'Test regular expressions against sample text. Inspect matches, indexes and capture groups with configurable flags.'],
-  ['timestamp', 'Unix Timestamp Converter', 'Convert Unix timestamps between seconds, milliseconds and readable dates. View local time and UTC output.'],
-  ['html', 'HTML Entity Encoder & Decoder', 'Encode special characters as HTML entities or decode entities into readable text. Useful for safe HTML snippets.'],
-  ['json-minify', 'JSON Minifier', 'Minify JSON online by removing unnecessary whitespace while preserving valid JSON data.'],
-  ['json-escape', 'JSON String Escape & Unescape', 'Escape special characters in JSON strings or unescape JSON-escaped text for debugging and development.'],
-  ['json-csv', 'JSON to CSV Converter', 'Convert an array of JSON objects into CSV. Automatically collect object keys as column headers.'],
-  ['csv-json', 'CSV to JSON Converter', 'Convert CSV data into JSON objects using the first row as headers. Paste comma-separated data and copy structured JSON.'],
-  ['json-diff', 'JSON Diff Checker', 'Compare two JSON documents and find changed values and paths. Quickly inspect differences between API responses or configuration files.'],
-  ['word-count', 'Word & Character Counter', 'Count words, characters and lines in text. Check content length quickly without uploading your text.'],
-  ['case', 'Text Case Converter', 'Convert text into common naming styles for code and writing, including camel case, Pascal case, snake case and kebab case.'],
-  ['dedupe', 'Duplicate Line Remover', 'Remove duplicate lines from text while preserving the original order of first occurrences.'],
-  ['uuid', 'UUID Generator', 'Generate random UUIDs in your browser for test data, development fixtures and application identifiers.'],
-  ['url-parser', 'URL Parser', 'Parse a URL into its protocol, hostname, port, path, query string and fragment. Inspect query parameters in structured JSON.'],
-  ['yaml-json', 'YAML to JSON & JSON to YAML Converter', 'Convert YAML configuration files to JSON or transform JSON data into YAML directly in your browser.'],
-  ['sql', 'SQL Formatter', 'Format SQL queries with consistent indentation and uppercase keywords to make complex statements easier to read.'],
-  ['api-test', 'API Request Tester', 'Send HTTP requests from your browser and inspect response status, headers and body. Supports common methods and custom headers.'],
-  ['hmac', 'HMAC-SHA256 Generator', 'Generate HMAC-SHA256 message signatures using a secret key. View hexadecimal and Base64 signatures in your browser.']
+  ['json', 'JSON Formatter & Validator', 'Format and validate JSON online. Pretty-print nested objects and arrays, catch invalid syntax, and make API responses or configuration files easier to inspect.'],
+  ['jwt', 'JWT Decoder', 'Decode JSON Web Tokens online and inspect their header and payload claims. Token parts are decoded in your browser; decoding does not verify the signature or prove authenticity.'],
+  ['base64', 'Base64 Encoder & Decoder', 'Encode UTF-8 text as Base64 or decode Base64 strings in your browser. Useful for debugging encoded payloads and working with text-based data.'],
+  ['url', 'URL Encoder & Decoder', 'Encode or decode URL components online. Safely represent spaces and reserved characters in query values, form data, and URL fragments.'],
+  ['regex', 'Regular Expression Tester', 'Test JavaScript regular expressions against sample text. Inspect matches and indexes with configurable flags in an isolated worker with execution limits.'],
+  ['timestamp', 'Unix Timestamp Converter', 'Convert Unix timestamps in seconds or milliseconds into readable dates. Compare UTC and local date-time values when debugging logs and API data.'],
+  ['html', 'HTML Entity Encoder & Decoder', 'Encode special HTML characters into entities or decode entities back into text. Inspect how ampersands, angle brackets, quotes, and apostrophes are represented.'],
+  ['json-minify', 'JSON Minifier', 'Minify valid JSON by removing formatting whitespace without changing its data. Prepare compact JSON for payloads, requests, and configuration values.'],
+  ['json-escape', 'JSON String Escape & Unescape', 'Escape quotes, backslashes, and control characters for JSON strings, or unescape JSON-encoded text when debugging string values.'],
+  ['json-csv', 'JSON to CSV Converter', 'Convert an array of JSON objects into comma-separated values. Object keys become CSV headers, and values containing commas or quotes are escaped.'],
+  ['csv-json', 'CSV to JSON Converter', 'Convert CSV rows into JSON objects using the first row as headers. Handles quoted fields, escaped quotes, and commas or line breaks inside quoted values.'],
+  ['json-diff', 'JSON Diff Checker', 'Compare two JSON documents recursively and list added, removed, and changed values by path. Useful for reviewing API response and configuration changes.'],
+  ['word-count', 'Word & Character Counter', 'Count words, Unicode characters, non-whitespace characters, and lines in text. Check content limits without uploading the text.'],
+  ['case', 'Text Case Converter', 'Convert identifiers and text into camelCase, PascalCase, snake_case, kebab-case, title case, uppercase, or lowercase for consistent naming.'],
+  ['dedupe', 'Duplicate Line Remover', 'Remove repeated lines while preserving the first occurrence and original order. Clean copied logs, lists, identifiers, and text files.'],
+  ['uuid', 'UUID Generator', 'Generate random version 4 UUIDs with browser cryptographic randomness. Create identifiers for test fixtures, sample records, and development workflows.'],
+  ['url-parser', 'URL Parser', 'Break a URL into its protocol, host, port, path, query, and fragment. Inspect repeated query parameters as structured data.'],
+  ['yaml-json', 'YAML to JSON & JSON to YAML Converter', 'Convert YAML configuration into formatted JSON or transform JSON into YAML. Validate input while moving data between common configuration formats.'],
+  ['sql', 'SQL Formatter', 'Format SQL queries with consistent indentation and uppercase keywords. Make joins, filters, and nested clauses easier to review.'],
+  ['api-test', 'API Request Tester', 'Send HTTP requests from your browser and inspect response status, headers, duration, and body. Custom requests remain subject to CORS and destination-server rules.'],
+  ['hmac', 'HMAC-SHA256 Generator', 'Create HMAC-SHA256 message authentication codes from a message and secret key using the browser Web Crypto API. Compare hexadecimal and Base64 output formats.']
 ].map(([slug, name, description]) => ({ slug, name, description }))
+
+export function validateToolPages(pages = toolPages) {
+  if (!Array.isArray(pages) || pages.length === 0) throw new Error('SEO tool pages must be a non-empty array.')
+  const slugs = pages.map(tool => tool.slug)
+  if (new Set(slugs).size !== slugs.length) throw new Error('SEO tool page slugs must be unique.')
+  for (const tool of pages) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(tool.slug)) throw new Error(`Invalid SEO slug: ${tool.slug}`)
+    if (!tool.name?.trim() || !tool.description?.trim() || tool.description.length < 60) {
+      throw new Error(`SEO page metadata is incomplete for: ${tool.slug}`)
+    }
+  }
+  return true
+}
 
 const escapeHtml = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
 export async function generateSeoPages(distDir = path.resolve('dist')) {
+  validateToolPages()
   const template = await readFile(path.join(distDir, 'index.html'), 'utf8')
-  const origin = 'https://devkit-tools.netlify.app'
+  if (!/<title>[^<]*<\/title>/.test(template) || !/<meta name="description" content="[^"]*"\s*\/>/.test(template)) {
+    throw new Error('The homepage template must include a title and meta description.')
+  }
   for (const tool of toolPages) {
-    const canonical = `${origin}/tools/${tool.slug}`
+    const canonical = `${siteOrigin}/tools/${tool.slug}`
     const title = `${tool.name} | Free Online Developer Tool — DevKit`
     const description = escapeHtml(tool.description)
     const structuredData = JSON.stringify({
@@ -40,22 +58,37 @@ export async function generateSeoPages(distDir = path.resolve('dist')) {
       '@type': 'SoftwareApplication',
       name: tool.name,
       applicationCategory: 'DeveloperApplication',
+      applicationSubCategory: 'Browser-based developer utility',
       operatingSystem: 'Any',
+      browserRequirements: 'A modern browser with JavaScript enabled',
+      isAccessibleForFree: true,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      featureList: [tool.description, 'No account required'],
       description: tool.description,
+      inLanguage: 'en',
       url: canonical
     }).replaceAll('<', '\\u003c')
     const html = template
       .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
       .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${description}" />`)
-      .replace('</head>', `<link rel="canonical" href="${canonical}" />\n    <meta property="og:type" content="website" />\n    <meta property="og:title" content="${escapeHtml(title)}" />\n    <meta property="og:description" content="${description}" />\n    <meta property="og:url" content="${canonical}" />\n    <script type="application/ld+json">${structuredData}</script>\n  </head>`)
+      .replace('</head>', `<link rel="canonical" href="${canonical}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DevKit" />
+    <meta property="og:title" content="${escapeHtml(title)}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:url" content="${canonical}" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="${escapeHtml(title)}" />
+    <meta name="twitter:description" content="${description}" />
+    <script type="application/ld+json">${structuredData}</script>
+  </head>`)
     const pageDir = path.join(distDir, 'tools', tool.slug)
     await mkdir(pageDir, { recursive: true })
     await writeFile(path.join(pageDir, 'index.html'), html)
   }
   const urls = [
-    `  <url><loc>${origin}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
-    ...toolPages.map(tool => `  <url><loc>${origin}/tools/${tool.slug}</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`)
+    `  <url><loc>${siteOrigin}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
+    ...toolPages.map(tool => `  <url><loc>${siteOrigin}/tools/${tool.slug}</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`)
   ]
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
   await writeFile(path.join(distDir, 'sitemap.xml'), sitemap)

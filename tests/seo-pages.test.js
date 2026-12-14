@@ -3,29 +3,61 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { generateSeoPages, toolPages } from '../scripts/generate-seo-pages.js'
+import { generateSeoPages, siteOrigin, toolPages, validateToolPages } from '../scripts/generate-seo-pages.js'
 
-test('defines a unique SEO landing page for every tool', () => {
+test('defines unique, complete SEO metadata for every published tool', () => {
   const slugs = toolPages.map(tool => tool.slug)
   assert.equal(slugs.length, 21)
   assert.equal(new Set(slugs).size, slugs.length)
-  assert.ok(toolPages.every(tool => tool.name && tool.description.length > 50))
+  assert.ok(toolPages.every(tool => tool.name && tool.description.length >= 60))
+  assert.equal(validateToolPages(), true)
 })
 
-test('generates crawlable tool pages with canonical metadata and a complete sitemap', async () => {
+test('rejects duplicate, malformed, or incomplete SEO page definitions', () => {
+  assert.throws(() => validateToolPages([{ slug: 'json', name: 'JSON', description: 'A'.repeat(70) }, { slug: 'json', name: 'Duplicate', description: 'B'.repeat(70) }]), /unique/)
+  assert.throws(() => validateToolPages([{ slug: 'bad slug', name: 'Bad', description: 'A'.repeat(70) }]), /Invalid SEO slug/)
+  assert.throws(() => validateToolPages([{ slug: 'missing-description', name: 'Missing', description: 'Too short' }]), /incomplete/)
+})
+
+test('generates unique crawlable pages with valid metadata, structured data, and sitemap coverage', async () => {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), 'devkit-seo-'))
   try {
     await mkdir(tempDir, { recursive: true })
     await writeFile(path.join(tempDir, 'index.html'), '<!doctype html><html><head><meta name="description" content="Home" /><title>Home</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>')
     const result = await generateSeoPages(tempDir)
     assert.equal(result.pages, 21)
-    const page = await readFile(path.join(tempDir, 'tools', 'json', 'index.html'), 'utf8')
-    assert.match(page, /JSON Formatter &amp; Validator/)
-    assert.match(page, /rel="canonical" href="https:\/\/devkit-tools\.netlify\.app\/tools\/json"/)
-    assert.match(page, /application\/ld\+json/)
     const sitemap = await readFile(path.join(tempDir, 'sitemap.xml'), 'utf8')
-    assert.equal((sitemap.match(/<url>/g) || []).length, 22)
-    assert.match(sitemap, /\/tools\/hmac/)
+    const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1])
+    assert.equal(urls.length, 22)
+    assert.equal(new Set(urls).size, urls.length)
+    assert.equal(urls[0], `${siteOrigin}/`)
+    for (const tool of toolPages) {
+      const page = await readFile(path.join(tempDir, 'tools', tool.slug, 'index.html'), 'utf8')
+      const canonical = `${siteOrigin}/tools/${tool.slug}`
+      assert.ok(urls.includes(canonical), `Missing sitemap URL for ${tool.slug}`)
+      assert.ok(page.includes(`<title>${tool.name} | Free Online Developer Tool — DevKit</title>`))
+      assert.ok(page.includes(`<link rel="canonical" href="${canonical}" />`))
+      assert.ok(page.includes(`<meta property="og:url" content="${canonical}" />`))
+      assert.ok(page.includes('<meta name="twitter:card" content="summary" />'))
+      const jsonLd = page.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1]
+      assert.ok(jsonLd, `Missing JSON-LD for ${tool.slug}`)
+      const schema = JSON.parse(jsonLd)
+      assert.equal(schema['@type'], 'SoftwareApplication')
+      assert.equal(schema.name, tool.name)
+      assert.equal(schema.url, canonical)
+      assert.equal(schema.isAccessibleForFree, true)
+      assert.equal(schema.offers.price, '0')
+    }
+  } finally {
+    await rm(tempDir, { recursive: true, force: true })
+  }
+})
+
+test('fails clearly when the homepage template lacks required metadata slots', async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), 'devkit-seo-template-'))
+  try {
+    await writeFile(path.join(tempDir, 'index.html'), '<html><head></head><body></body></html>')
+    await assert.rejects(() => generateSeoPages(tempDir), /must include a title and meta description/)
   } finally {
     await rm(tempDir, { recursive: true, force: true })
   }
