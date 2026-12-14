@@ -251,7 +251,7 @@ import { normalizeHtmlText } from '../src/additionalTools.js'
 test('HTML text normalization collapses runs without trimming meaningful boundary spaces', () => {
   assert.equal(normalizeHtmlText('Hello   '), 'Hello ')
   assert.equal(normalizeHtmlText('   world'), ' world')
-  assert.equal(normalizeHtmlText('  one\\n   two  '), ' one two ')
+  assert.equal(normalizeHtmlText('  one\n   two  '), ' one two ')
 })
 
 test('IPv4 classifier distinguishes public, private, and special-use ranges', async () => {
@@ -272,15 +272,15 @@ test('IPv4 classifier distinguishes public, private, and special-use ranges', as
 
 test('HTTP header analyzer rejects malformed lines and preserves repeated headers', async () => {
   const output = JSON.parse(await runAdditionalTool('header-analyzer',
-    'HTTP/1.1 200 OK\\nSet-Cookie: a=1\\nSet-Cookie: b=2\\nContent-Security-Policy: default-src \'self\''))
+    'HTTP/1.1 200 OK\nSet-Cookie: a=1\nSet-Cookie: b=2\nContent-Security-Policy: default-src \'self\''))
   assert.deepEqual(output.headers['set-cookie'], ['a=1', 'b=2'])
   assert.ok(!output.missingSecurityHeaders.includes('content-security-policy'))
   await assert.rejects(runAdditionalTool('header-analyzer', 'Broken Header'), /Invalid HTTP header/)
-  await assert.rejects(runAdditionalTool('header-analyzer', 'X-Test: bad\\u0000value'), /control characters/)
+  await assert.rejects(runAdditionalTool('header-analyzer', 'X-Test: bad\u0000value'), /control characters/)
 })
 
 test('JWT tools reject invalid payload shapes and handle extreme expiry claims safely', async () => {
-  await assert.rejects(runAdditionalTool('jwt-hmac', 'secret\\n[]'), /payload must be a JSON object/)
+  await assert.rejects(runAdditionalTool('jwt-hmac', 'secret\n[]'), /payload must be a JSON object/)
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
   const token = 'eyJhbGciOiJub25lIn0.' + encode({ exp: 1e100 }) + '.'
   const result = JSON.parse(await runAdditionalTool('jwt-expiry', token))
