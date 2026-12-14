@@ -145,10 +145,27 @@ export async function generateSeoPages(distDir = path.resolve('dist')) {
       inLanguage: 'en',
       url: canonical
     }).replaceAll('<', '\\u003c')
+    const fallbackContent = `<main class="seo-fallback" aria-label="Tool information">
+      <article>
+        <p class="eyebrow">DEVKIT DEVELOPER TOOL</p>
+        <h1>${escapeHtml(tool.name)}</h1>
+        <p>${description}</p>
+        <h2>How to use ${escapeHtml(tool.name)}</h2>
+        <ol>
+          <li>Open the tool and enter or paste the value you want to work with.</li>
+          <li>Choose the available operation or settings that match your task.</li>
+          <li>Run the tool, review the result, and copy it into your project.</li>
+        </ol>
+        <h2>Privacy and usage</h2>
+        <p>DevKit tools process input in your browser by default. Tools that make network requests, such as the API Request Tester, send the request details you provide to the destination you choose. Your browser's security and CORS rules still apply.</p>
+        <p><a href="/">Explore all DevKit tools</a></p>
+      </article>
+    </main>`
     const html = template
       .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
       .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${description}" />`)
-      .replace('</head>', `<link rel="canonical" href="${canonical}" />
+      .replace('</head>', `<style>.seo-fallback{max-width:760px;margin:2rem auto;padding:1.5rem;font:16px/1.65 system-ui,sans-serif;color:#1f2937}.seo-fallback h1,.seo-fallback h2{line-height:1.2}.seo-fallback .eyebrow{font-size:.75rem;letter-spacing:.12em;font-weight:700}.app-ready .seo-fallback{display:none}@media(prefers-color-scheme:dark){.seo-fallback{color:#e5e7eb}}</style>
+    <link rel="canonical" href="${canonical}" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="DevKit" />
     <meta property="og:title" content="${escapeHtml(title)}" />
@@ -159,6 +176,7 @@ export async function generateSeoPages(distDir = path.resolve('dist')) {
     <meta name="twitter:description" content="${description}" />
     <script type="application/ld+json">${structuredData}</script>
   </head>`)
+      .replace('<div id="root"></div>', `${fallbackContent}<div id="root"></div>`)
     const pageDir = path.join(distDir, 'tools', tool.slug)
     await mkdir(pageDir, { recursive: true })
     await writeFile(path.join(pageDir, 'index.html'), html)
