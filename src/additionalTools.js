@@ -57,7 +57,79 @@ case 'pkce-generator':{const b=crypto.getRandomValues(new Uint8Array(32)),v=btoa
 case 'jwt-hmac':{const i=input.indexOf('\n');if(i<1)throw Error('First line: secret. Second line: JSON payload.');const secret=input.slice(0,i),p=JSON.parse(input.slice(i+1)),enc=x=>btoa(unescape(encodeURIComponent(JSON.stringify(x)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_'),data=enc({alg:'HS256',typ:'JWT'})+'.'+enc(p),k=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']),sig=await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(data));return data+'.'+btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_')}
 case 'sql-in':{const v=input.split(',').map(x=>x.trim()).filter(Boolean);if(!v.length)throw Error('Enter comma-separated values.');return 'IN ('+v.map(x=>/^-?\d+(\.\d+)?$/.test(x)?x:"'"+x.replace(/'/g,"''")+"'").join(', ')+')'}
 case 'sql-insert':case 'sql-create':{const nl=String.fromCharCode(10),p=input.split(nl),table=(p.shift()||'').trim(),o=JSON.parse(p.join(nl));if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table)||!o||Array.isArray(o)||typeof o!=='object')throw Error('Use a simple table name and JSON object.');const e=Object.entries(o),nm=x=>String(x).replace(/[^A-Za-z0-9_]/g,'_');if(id==='sql-insert')return 'INSERT INTO '+table+' ('+e.map(x=>nm(x[0])).join(', ')+') VALUES ('+e.map((_,i)=>'$'+(i+1)).join(', ')+'); Parameters: '+JSON.stringify(e.map(x=>x[1]));return 'CREATE TABLE '+table+' ('+e.map(([k,v])=>nm(k)+' '+(typeof v==='number'?'DECIMAL(18,4)':typeof v==='boolean'?'BOOLEAN':'TEXT')).join(', ')+');'}
-case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case 'json-csharp':case 'json-kotlin':case 'json-php':case 'json-zod':{const o=JSON.parse(input);if(!o||Array.isArray(o)||typeof o!=='object')throw Error('Enter a JSON object sample.');const m={string:['string','string','str','String','string','String','string','z.string()'],number:['number','float64','float','Double','double','Double','float','z.number()'],boolean:['boolean','bool','bool','Boolean','bool','Boolean','bool','z.boolean()'],other:['unknown','any','Any','Object','object?','Any?','mixed','z.unknown()']},ix={'json-typescript':0,'json-go':1,'json-python':2,'json-java':3,'json-csharp':4,'json-kotlin':5,'json-php':6,'json-zod':7}[id],e=Object.entries(o).map(([k,v])=>[k,(m[typeof v==='string'?'string':typeof v==='number'?'number':typeof v==='boolean'?'boolean':'other'])[ix]]),nm=x=>String(x).replace(/[^A-Za-z0-9_$]/g,'_');if(ix===0)return 'export interface Root { '+e.map(x=>nm(x[0])+': '+x[1]+';').join(' ')+' }';if(ix===1)return 'type Root struct { '+e.map(x=>nm(x[0]).replace(/^./,c=>c.toUpperCase())+' '+x[1]).join(' ')+' }';if(ix===2)return 'from dataclasses import dataclass; @dataclass class Root: '+e.map(x=>nm(x[0])+': '+x[1]).join('; ');if(ix===3)return 'public record Root('+e.map(x=>x[1]+' '+nm(x[0])).join(', ')+') {}';if(ix===4)return 'public record Root('+e.map(x=>x[1]+' '+nm(x[0])).join(', ')+');';if(ix===5)return 'data class Root('+e.map(x=>'val '+nm(x[0])+': '+x[1]).join(', ')+')';if(ix===6)return 'class Root { '+e.map(x=>'public '+x[1]+' $'+nm(x[0])+';').join(' ')+' }';return 'import { z } from "zod"; export const RootSchema = z.object({ '+e.map(x=>JSON.stringify(x[0])+': '+x[1]).join(', ')+' });'}
+case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case 'json-csharp':case 'json-kotlin':case 'json-php':case 'json-zod':{
+ const root=JSON.parse(input);
+ if(!root||Array.isArray(root)||typeof root!=='object')throw Error('Enter a JSON object sample.');
+ const target={'json-typescript':'ts','json-go':'go','json-python':'python','json-java':'java','json-csharp':'csharp','json-kotlin':'kotlin','json-php':'php','json-zod':'zod'}[id];
+ const primitive={
+  string:{ts:'string',go:'string',python:'str',java:'String',csharp:'string',kotlin:'String',php:'string',zod:'z.string()'},
+  int:{ts:'number',go:'int64',python:'int',java:'Long',csharp:'long',kotlin:'Long',php:'int',zod:'z.number().int()'},
+  number:{ts:'number',go:'float64',python:'float',java:'Double',csharp:'double',kotlin:'Double',php:'float',zod:'z.number()'},
+  boolean:{ts:'boolean',go:'bool',python:'bool',java:'Boolean',csharp:'bool',kotlin:'Boolean',php:'bool',zod:'z.boolean()'},
+  object:{ts:'Record<string, unknown>',go:'map[string]interface{}',python:'dict[str, Any]',java:'Map<String, Object>',csharp:'JsonElement',kotlin:'Map<String, Any?>',php:'array',zod:'z.record(z.unknown())'},
+  null:{ts:'null',go:'interface{}',python:'None',java:'Object',csharp:'JsonElement',kotlin:'Any?',php:'null',zod:'z.null()'}
+ };
+ const kind=v=>v===null?'null':Array.isArray(v)?'array':typeof v==='object'?'object':typeof v==='number'?(Number.isInteger(v)?'int':'number'):typeof v;
+ const infer=values=>{
+  const present=values.filter(v=>v!==undefined),kinds=[...new Set(present.map(kind))];
+  if(!kinds.length)return target==='zod'?'z.unknown()':target==='go'?'interface{}':target==='python'?'Any':target==='java'?'Object':target==='csharp'?'JsonElement':target==='kotlin'?'Any?':target==='php'?'mixed':'unknown';
+  const hasNull=kinds.includes('null'),nonNull=kinds.filter(k=>k!=='null');
+  let result;
+  if(!nonNull.length)result=primitive.null[target];
+  else {
+   const mapped=nonNull.map(k=>{
+    if(k==='array'){
+     const inner=infer(present.filter(Array.isArray).flat());
+     if(target==='zod')return 'z.array('+inner+')';
+     if(target==='go')return '[]'+inner;
+     if(target==='python')return 'list['+inner+']';
+     if(target==='java')return 'List<'+inner+'>';
+     if(target==='csharp')return 'List<'+inner+'>';
+     if(target==='kotlin')return 'List<'+inner+'>';
+     if(target==='php')return 'array';
+     return 'Array<'+inner+'>';
+    }
+    return primitive[k]?.[target]||(target==='zod'?'z.unknown()':target==='go'?'interface{}':target==='python'?'Any':target==='java'?'Object':target==='csharp'?'JsonElement':target==='kotlin'?'Any?':target==='php'?'mixed':'unknown');
+   });
+   if(mapped.length===1)result=mapped[0];
+   else if(target==='zod')result='z.union(['+[...new Set(mapped)].join(', ')+'])';
+   else if(target==='ts')result=[...new Set(mapped)].join(' | ');
+   else if(target==='go')result='interface{}';
+   else if(target==='python')result='Any';
+   else if(target==='java')result='Object';
+   else if(target==='csharp')result='JsonElement';
+   else if(target==='kotlin')result='Any?';
+   else result='mixed';
+  }
+  if(hasNull&&nonNull.length){
+   if(target==='ts')result+=' | null';
+   else if(target==='python')result+=' | None';
+   else if(target==='zod')result='('+result+').nullable()';
+   else if(target==='php')result='?'+result;
+   else if(target==='go')result='interface{}';
+   else if(target==='java')result='Object';
+   else if(target==='csharp')result=result==='JsonElement'?'JsonElement?':result+'?';
+   else if(target==='kotlin')result+='?';
+  }
+  return result;
+ };
+ const safe=(key,style='camel')=>{
+  let s=String(key).normalize('NFKD').replace(/[^A-Za-z0-9_$]/g,'_');
+  if(!s||!/^[A-Za-z_$]/.test(s))s='field_'+s;
+  if(style==='pascal')s=s[0].toUpperCase()+s.slice(1);
+  if(style==='camel')s=s[0].toLowerCase()+s.slice(1);
+  return s;
+ };
+ const fields=Object.entries(root).map(([key,value])=>({key,name:safe(key,target==='go'?'pascal':target==='java'||target==='csharp'?'pascal':'camel'),type:infer([value])}));
+ if(target==='ts')return 'export interface Root {\n'+fields.map(f=>'  '+JSON.stringify(f.key)+'?: '+f.type+';').join('\n')+'\n}';
+ if(target==='go')return 'type Root struct {\n'+fields.map(f=>'  '+f.name+' '+f.type+' '+String.fromCharCode(96)+'json:'+JSON.stringify(f.key)+String.fromCharCode(96)).join('\n')+'\n}';
+ if(target==='python')return 'from dataclasses import dataclass\nfrom typing import Any\n\n@dataclass\nclass Root:\n'+fields.map(f=>'    '+f.name+': '+f.type).join('\n');
+ if(target==='java')return 'import java.util.*;\n\npublic record Root(\n'+fields.map((f,i)=>'  '+f.type+' '+f.name+(i<fields.length-1?',':'')).join('\n')+'\n) {}';
+ if(target==='csharp')return 'using System.Collections.Generic;\nusing System.Text.Json;\n\npublic record Root(\n'+fields.map((f,i)=>'  '+f.type+' '+f.name+(i<fields.length-1?',':'')).join('\n')+'\n);';
+ if(target==='kotlin')return 'data class Root(\n'+fields.map((f,i)=>'  val '+f.name+': '+f.type+(i<fields.length-1?',':'')).join('\n')+'\n)';
+ if(target==='php')return 'class Root {\n'+fields.map(f=>'    public '+f.type+' $'+f.name+';').join('\n')+'\n}';
+ return 'import { z } from "zod";\n\nexport const RootSchema = z.object({\n'+fields.map(f=>'  '+JSON.stringify(f.key)+': '+f.type+',').join('\n')+'\n});';
+}
 case 'graphql-format':{let d=0,q=false,t='',o='';for(let i=0;i<input.length;i++){const c=input[i];if(c==='"'&&input[i-1]!=='\\')q=!q;if(!q&&['{','}','(',')'].includes(c)){if(t.trim())o+='  '.repeat(d)+t.trim()+'\n';t='';if(c==='}'||c===')')d=Math.max(0,d-1);o+='  '.repeat(d)+c+'\n';if(c==='{'||c==='(')d++}else if(!q&&c===',')t+=' ';else t+=c}if(t.trim())o+='  '.repeat(d)+t.trim();return o.trim()}
 case 'cron-validator':{const f=input.trim().split(/\s+/),r=[[0,59],[0,23],[1,31],[1,12],[0,7]];if(f.length!==5)throw Error('Use five cron fields.');f.forEach((x,i)=>{if(!/^[0-9*/,-]+$/.test(x))throw Error('Unsupported cron syntax.');for(const n of x.match(/\d+/g)||[])if(+n<r[i][0]||+n>r[i][1])throw Error('Cron field out of range.')});return json({valid:true,minute:f[0],hour:f[1],dayOfMonth:f[2],month:f[3],dayOfWeek:f[4],note:'Basic five-field syntax only.'})}
 case 'ipv4-converter':{const a=input.trim().split('.').map(Number);if(a.length!==4||a.some(x=>!Number.isInteger(x)||x<0||x>255))throw Error('Enter a valid dotted IPv4 address.');const n=a.reduce((v,x)=>v*256+x,0);return json({address:a.join('.'),integer:n,hex:'0x'+n.toString(16).padStart(8,'0'),binary:a.map(x=>x.toString(2).padStart(8,'0')).join('.')})}

@@ -135,3 +135,18 @@ test('JSON converters include language-appropriate parse and serialization examp
   assert.ok(output.includes(serialize), id + ' should include a serialization example');
  }
 });
+
+test('original JSON converters infer nested containers, mixed arrays, and null values safely', async () => {
+ const sample=JSON.stringify({profile:{name:'Ada',active:true,preferences:{theme:'dark'}},mixed:[1,'two',false,null,{enabled:true}],scores:[1,2.5,3],optional:null});
+ const checks=[
+  ['json-typescript','Record<string, unknown>','Array<number | string | boolean | null | Record<string, unknown>>'],
+  ['json-go','map[string]interface{}','[]interface{}'],
+  ['json-python','dict[str, Any]','list[Any]'],
+  ['json-java','Map<String, Object>','List<Object>'],
+  ['json-csharp','JsonElement','List<JsonElement>'],
+  ['json-kotlin','Map<String, Any?>','List<Any?>'],
+  ['json-php','array','mixed'],
+  ['json-zod','z.record(z.unknown())','z.union(']
+ ];
+ for(const [id,nested,mixed] of checks){const output=await runAdditionalTool(id,sample);assert.ok(output.includes(nested),id+' should represent nested JSON objects');assert.ok(output.includes(mixed),id+' should represent mixed-type arrays');}
+});
