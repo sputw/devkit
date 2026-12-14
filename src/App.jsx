@@ -151,14 +151,6 @@ export default function App() {
     {!active && <footer><a className="brand footer-brand" href="#"><span className="brand-mark"><Code2 size={17}/></span>dev<span>kit</span><i>.</i></a><span>Made for developers, with less fuss.</span><a href="https://github.com/sputw/devkit" target="_blank" rel="noreferrer"><Github size={15}/> Open source on GitHub <ArrowUpRight size={13}/></a></footer>}
   </div>
 }
-)=>{if(JSON.stringify(a)===JSON.stringify(b))return;if(a&&b&&typeof a==='object'&&typeof b==='object'&&!Array.isArray(a)&&!Array.isArray(b)){for(const key of new Set([...Object.keys(a),...Object.keys(b)]))walk(a[key],b[key],path+'.'+key)}else changes.push({path,before:a ?? null,after:b ?? null})};
-        walk(left,right); setOutput(JSON.stringify({different:changes.length>0,changes},null,2));
-      }
-      if (tool.id === 'word-count') setOutput(JSON.stringify({characters:input.length,charactersWithoutSpaces:input.replace(/\s/g,'').length,words:(input.trim().match(/\S+/g)||[]).length,lines:input.length?input.split(/\r?\n/).length:0},null,2));
-      if (tool.id === 'case') { const words=input.trim().replace(/([a-z0-9])([A-Z])/g,'$1 $2').split(/[^a-zA-Z0-9]+/).filter(Boolean); setOutput(JSON.stringify({lower:input.toLowerCase(),upper:input.toUpperCase(),camel:words.map((w,i)=>i?w[0].toUpperCase()+w.slice(1).toLowerCase():w.toLowerCase()).join(''),pascal:words.map(w=>w[0].toUpperCase()+w.slice(1).toLowerCase()).join(''),snake:words.map(w=>w.toLowerCase()).join('_'),kebab:words.map(w=>w.toLowerCase()).join('-')},null,2)); }
-      if (tool.id === 'dedupe') setOutput([...new Set(input.split(/\r?\n/))].join('\n'));
-      if (tool.id === 'uuid') setOutput(Array.from({length:10},()=>crypto.randomUUID()).join('\n'));
-      if (tool.id === 'url-parser') { const u=new URL(input); setOutput(JSON.stringify({href:u.href,origin:u.origin,protocol:u.protocol,hostname:u.hostname,port:u.port,pathname:u.pathname,search:u.search,hash:u.hash,parameters:Object.fromEntries(u.searchParams)},null,2)); }
       if (tool.id === 'timestamp') {
         if (mode === 'to-date') {
           if (!/^\\d+(\\.\\d+)?$/.test(input.trim())) throw new Error('Enter a Unix timestamp in seconds or milliseconds.')
