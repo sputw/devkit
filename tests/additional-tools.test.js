@@ -87,26 +87,26 @@ test('JSON language converters handle nested, nullable, and awkward JSON fields'
   foo_bar: 'second'
  });
  const rust = await runAdditionalTool('json-rust', sample);
- assert.match(rust, /pub struct Profile/);
- assert.match(rust, /pub profile: Profile/);
+ assert.match(rust, /pub struct ProfileData/);
+ assert.match(rust, /pub profileData: ProfileData/);
  assert.match(rust, /serde\(rename = "user-id"\)/);
  const swift = await runAdditionalTool('json-swift', sample);
- assert.match(swift, /struct Profile: Codable/);
+ assert.match(swift, /struct ProfileData: Codable/);
  assert.match(swift, /case profileData = "profile data"/);
  assert.doesNotMatch(swift, /\[Any\]|\[String: Any\]|Any\?/);
  const dart = await runAdditionalTool('json-dart', sample);
  assert.match(dart, /Root\(\{required this\.userId/);
- assert.match(dart, /class Profile/);
+ assert.match(dart, /class ProfileData/);
  const cpp = await runAdditionalTool('json-cpp', sample);
- assert.match(cpp, /struct Profile/);
+ assert.match(cpp, /struct ProfileData/);
  const scala = await runAdditionalTool('json-scala', sample);
- assert.match(scala, /case class Profile/);
+ assert.match(scala, /case class ProfileData/);
  assert.match(scala, /List\[/);
  const ruby = await runAdditionalTool('json-ruby', sample);
- assert.match(ruby, /Profile = Struct/);
+ assert.match(ruby, /ProfileData = Struct/);
  assert.match(ruby, /foo_bar_2/);
  const elixir = await runAdditionalTool('json-elixir', sample);
- assert.match(elixir, /defmodule Root.Profile/);
+ assert.match(elixir, /defmodule Root.ProfileData/);
  assert.match(elixir, /foo_bar_2/);
 });
 
