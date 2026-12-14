@@ -23,7 +23,7 @@ function convertSqlPlaceholders(sql){
   const c=sql[i],n=sql[i+1];
   if(state==='single'||state==='double'||state==='backtick'){
    out+=c;const quote=state==='single'?"'":state==='double'?'"':String.fromCharCode(96);
-   if(c==='\\\\'&&i+1<sql.length){out+=sql[++i];continue}
+   if(c==='\\'&&i+1<sql.length){out+=sql[++i];continue}
    if(c===quote){if(n===quote)out+=sql[++i];else state='normal'}
    continue;
   }
