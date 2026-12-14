@@ -63,7 +63,20 @@ case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case '
  const target={'json-typescript':'ts','json-go':'go','json-python':'python','json-java':'java','json-csharp':'csharp','json-kotlin':'kotlin','json-php':'php','json-zod':'zod'}[id];
  const usedTypes=new Set(),definitions=[];
  const pascal=value=>{const s=String(value).normalize('NFKD').replace(/[^A-Za-z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean).map(x=>x[0].toUpperCase()+x.slice(1)).join('');return /^[A-Za-z]/.test(s)?s:'Generated'+s};
- const fieldName=(value,style)=>{let s=String(value).normalize('NFKD').replace(/[^A-Za-z0-9_$]/g,'_');if(!s||!/^[A-Za-z_$]/.test(s))s='field_'+s;if(style==='pascal')s=s[0].toUpperCase()+s.slice(1);if(style==='camel')s=s[0].toLowerCase()+s.slice(1);return s};
+ const reservedFields={
+  python:new Set('False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(' ')),
+  java:new Set('abstract assert boolean break byte case catch char class const continue default do double else enum exports extends final finally float for goto if implements import instanceof int interface long module native new open opens package permits private protected provides public record requires return sealed short static strictfp super switch synchronized this throw throws to transient transitive try uses var void volatile while'.split(' ')),
+  kotlin:new Set('as break class continue do else false for fun if in interface is null object package return super this throw true try typealias typeof val var when while by catch constructor delegate dynamic field file finally get import init param property receiver set setparam where actual abstract annotation companion const crossinline data enum expect external final infix inline inner internal lateinit noinline open operator out override private protected public reified sealed suspend tailrec vararg'.split(' ')),
+  php:new Set('abstract and array as break callable case catch class clone const continue declare default die do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield'.split(' '))
+ };
+ const fieldName=(value,style)=>{
+  let s=String(value).normalize('NFKD').replace(/[^A-Za-z0-9_$]/g,'_');
+  if(!s||!/^[A-Za-z_$]/.test(s))s='field_'+s;
+  if(style==='pascal')s=s[0].toUpperCase()+s.slice(1);
+  if(style==='camel')s=s[0].toLowerCase()+s.slice(1);
+  if(reservedFields[target]?.has(s))s+='_';
+  return s;
+ };
  const uniqueType=base=>{let name=pascal(base),n=2;while(usedTypes.has(name))name=pascal(base)+n++;usedTypes.add(name);return name};
  const kind=v=>v===null?'null':Array.isArray(v)?'array':typeof v==='object'?'object':typeof v==='number'?(Number.isInteger(v)?'int':'number'):typeof v;
  const primitive={
@@ -74,9 +87,12 @@ case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case '
   null:{ts:'null',go:'interface{}',python:'None',java:'Object',csharp:'JsonElement',kotlin:'Any?',php:'null',zod:'z.null()'}
  };
  const objectType=(objects,suggested)=>{
-  const name=uniqueType(suggested),keys=[...new Set(objects.flatMap(o=>Object.keys(o)))],fields=keys.map(key=>{
+  const name=uniqueType(suggested),keys=[...new Set(objects.flatMap(o=>Object.keys(o)))],usedFields=new Set(),fields=keys.map(key=>{
    const vals=objects.filter(o=>Object.prototype.hasOwnProperty.call(o,key)).map(o=>o[key]);
-   return {key,name:fieldName(key,target==='go'?'pascal':target==='csharp'?'pascal':'camel'),type:infer(vals,pascal(key)),optional:vals.length<objects.length};
+   let field=fieldName(key,target==='go'?'pascal':target==='csharp'?'pascal':'camel'),base=field,n=2;
+   while(usedFields.has(field))field=base+'_'+n++;
+   usedFields.add(field);
+   return {key,name:field,type:infer(vals,pascal(key)),optional:vals.length<objects.length};
   });
   definitions.push({name,fields});
   return target==='zod'?name+'Schema':name;
@@ -129,8 +145,8 @@ case 'json-typescript':case 'json-go':case 'json-python':case 'json-java':case '
  const renderDefinition=d=>{
   const fs=renderFields(d.fields);
   if(target==='ts')return 'export interface '+d.name+' {\n'+fs.map(f=>'  '+JSON.stringify(f.key)+(f.optional?'?':'')+': '+f.type+';').join('\n')+'\n}';
-  if(target==='go')return 'type '+d.name+' struct {\n'+fs.map(f=>'  '+f.name+' '+f.type+' '+String.fromCharCode(96)+'json:'+JSON.stringify(f.key)+String.fromCharCode(96)).join('\n')+'\n}';
-  if(target==='python')return '@dataclass\nclass '+d.name+':\n'+(fs.length?fs.map(f=>'    '+f.name+': '+f.type+(f.optional?' = None':'')).join('\n'):'    pass');
+  if(target==='go')return 'type '+d.name+' struct {\n'+fs.map(f=>'  '+f.name+' '+(f.optional&&f.type!=='interface{}'?'*':'')+f.type+' '+String.fromCharCode(96)+'json:'+JSON.stringify(f.key)+(f.optional?',omitempty':'')+String.fromCharCode(96)).join('\n')+'\n}';
+  if(target==='python'){const ordered=[...fs.filter(f=>!f.optional),...fs.filter(f=>f.optional)];return '@dataclass\nclass '+d.name+':\n'+(ordered.length?ordered.map(f=>'    '+f.name+': '+(f.optional&&!f.type.includes('None')?f.type+' | None':f.type)+(f.optional?' = None':'')).join('\n'):'    pass')}
   if(target==='java')return 'public record '+d.name+'(\n'+fs.map((f,i)=>'  '+(f.optional?'Optional<'+f.type+'>':f.type)+' '+f.name+(i<fs.length-1?',':'')).join('\n')+'\n) {}';
   if(target==='csharp')return 'public record '+d.name+'(\n'+fs.map((f,i)=>'  '+(f.optional&&!f.type.endsWith('?')?f.type+'?':f.type)+' '+f.name+(i<fs.length-1?',':'')).join('\n')+'\n);';
   if(target==='kotlin')return 'data class '+d.name+'(\n'+fs.map((f,i)=>'  val '+f.name+': '+(f.optional&&!f.type.endsWith('?')?f.type+'?':f.type)+(f.optional?' = null':'')+(i<fs.length-1?',':'')).join('\n')+'\n)';
@@ -206,14 +222,16 @@ case 'json-rust':case 'json-swift':case 'json-dart':case 'json-ruby':case 'json-
    } else if(!allNull&&Array.isArray(sample)){
     array=true;
     const items=sample;
-    const objects=items.filter(v=>v&&typeof v==='object'&&!Array.isArray(v));
+    const arrayItems=values.filter(Array.isArray).flat();
+    const objects=arrayItems.filter(v=>v&&typeof v==='object'&&!Array.isArray(v));
     if(objects.length)childType=build(objects,pascal(key.replace(/s$/i,'')));
    }
    const kinds=new Set(nonNull.map(kind));
    let field=fieldName(key,lang==='ruby'||lang==='elixir'?'snake':'camel'), base=field, suffix=2;
    while(usedFields.has(field))field=base+'_'+suffix++;
    usedFields.add(field);
-   fields.push({key,name:field,values,sample,nullable,allNull,childType,array,mixed:kinds.size>1});
+   const arrayItems=array?values.filter(Array.isArray).flat():[];
+   fields.push({key,name:field,values,sample,nullable,missing:values.length<objects.length,allNull,childType,array,arrayItems,mixed:kinds.size>1});
   }
   const node={name,fields};declarations.push(node);return name;
  };
@@ -224,10 +242,10 @@ case 'json-rust':case 'json-swift':case 'json-dart':case 'json-ruby':case 'json-
   let t=base;
   if(f.array){
    if(f.childType)t=({rust:'Vec<'+base+'>',swift:'['+base+']',dart:'List<'+base+'>',cpp:'std::vector<'+base+'>',scala:'List['+base+']',ruby:'Array',elixir:'list()'}[lang]);
-   else {const item=f.sample.find(v=>v!==null);const k=item===undefined?'mixed':kind(item);const p=primitive[k]?.[lang];t=({rust:'Vec<'+(p||'serde_json::Value')+'>',swift:'['+(p||'JSONValue')+']',dart:'List<'+(p||'dynamic')+'>',cpp:'std::vector<'+(p||'nlohmann::json')+'>',scala:'List['+(p||'Any')+']',ruby:'Array',elixir:'list()'}[lang]);}
+   else {const items=f.arrayItems.filter(v=>v!==null),kinds=[...new Set(items.map(kind))],p=kinds.length===1?primitive[kinds[0]]?.[lang]:null;t=({rust:'Vec<'+(p||'serde_json::Value')+'>',swift:'['+(p||'JSONValue')+']',dart:'List<'+(p||'dynamic')+'>',cpp:'std::vector<'+(p||'nlohmann::json')+'>',scala:'List['+(p||'Any')+']',ruby:'Array',elixir:'list()'}[lang]);}
   }
   if(f.mixed&&!f.childType)t=({rust:'serde_json::Value',swift:'JSONValue',dart:'dynamic',cpp:'nlohmann::json',scala:'Any',ruby:'Object',elixir:'term()'}[lang]);
-  if(f.nullable)t=({rust:'Option<'+t+'>',swift:t+'?',dart:t+'?',cpp:t,scala:'Option['+t+']',ruby:t,elixir:t}[lang]);
+  if(f.nullable||f.missing)t=({rust:'Option<'+t+'>',swift:t+'?',dart:t+'?',cpp:t,scala:'Option['+t+']',ruby:t,elixir:t}[lang]);
   return t;
  };
  const renderFields=node=>node.fields.map(f=>({ ...f,type:typeOf(f)}));
@@ -238,7 +256,7 @@ case 'json-rust':case 'json-swift':case 'json-dart':case 'json-ruby':case 'json-
   const enumCode='enum JSONValue: Codable {\n    case string(String), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null\n    init(from decoder: Decoder) throws {\n        let c = try decoder.singleValueContainer()\n        if c.decodeNil() { self = .null }\n        else if let v = try? c.decode(Bool.self) { self = .bool(v) }\n        else if let v = try? c.decode(Double.self) { self = .number(v) }\n        else if let v = try? c.decode(String.self) { self = .string(v) }\n        else if let v = try? c.decode([String: JSONValue].self) { self = .object(v) }\n        else if let v = try? c.decode([JSONValue].self) { self = .array(v) }\n        else { throw DecodingError.dataCorruptedError(in: c, debugDescription: "Unsupported JSON value") }\n    }\n    func encode(to encoder: Encoder) throws {\n        var c = encoder.singleValueContainer()\n        switch self { case .string(let v): try c.encode(v); case .number(let v): try c.encode(v); case .bool(let v): try c.encode(v); case .object(let v): try c.encode(v); case .array(let v): try c.encode(v); case .null: try c.encodeNil() }\n    }\n}';
   return 'import Foundation\n\n'+enumCode+'\n\n'+declarations.map(node=>'struct '+node.name+': Codable {\n'+renderFields(node).map(f=>'    let '+f.name+': '+f.type).join('\n')+'\n    enum CodingKeys: String, CodingKey {\n'+node.fields.map(f=>'        case '+f.name+' = '+JSON.stringify(f.key)).join('\n')+'\n    }\n}').join('\n\n');
  }
- if(lang==='dart')return declarations.map(node=>'class '+node.name+' {\n'+renderFields(node).map(f=>'  final '+f.type+' '+f.name+';').join('\n')+'\n  '+node.name+'({'+renderFields(node).map(f=>'required this.'+f.name).join(', ')+'});\n}').join('\n\n');
+ if(lang==='dart')return declarations.map(node=>'class '+node.name+' {\n'+renderFields(node).map(f=>'  final '+f.type+' '+f.name+';').join('\n')+'\n  '+node.name+'({'+renderFields(node).map(f=>(f.missing||f.nullable?'':'required ')+'this.'+f.name).join(', ')+'});\n}').join('\n\n');
  if(lang==='cpp')return '#pragma once\n#include <string>\n#include <vector>\n#include <nlohmann/json.hpp>\n\n'+declarations.map(node=>'struct '+node.name+' {\n'+renderFields(node).map(f=>'    '+f.type+' '+f.name+'{};').join('\n')+'\n};').join('\n\n');
  if(lang==='scala')return declarations.map(node=>'case class '+node.name+'(\n'+renderFields(node).map((f,i)=>'  '+f.name+': '+f.type+(i<node.fields.length-1?',':'')).join('\n')+'\n)').join('\n\n');
  if(lang==='ruby')return declarations.map(node=>node.name+' = Struct.new(\n'+node.fields.map(f=>'  :'+f.name).join(',\n')+',\n  keyword_init: true\n)').join('\n\n');
