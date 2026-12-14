@@ -136,10 +136,10 @@ export function compareJson(before, after) {
 export function countText(text) {
   const trimmed = text.trim()
   return {
-    words: trimmed ? trimmed.split(/\\s+/u).length : 0,
+    words: trimmed ? trimmed.split(/\s+/u).length : 0,
     characters: Array.from(text).length,
-    charactersWithoutWhitespace: Array.from(text).filter(char => !/\\s/u.test(char)).length,
-    lines: text ? text.split(/\\r\\n|\\r|\\n/).length : 0,
+    charactersWithoutWhitespace: Array.from(text).filter(char => !/\s/u.test(char)).length,
+    lines: text ? text.split(/\r\n|\r|\n/).length : 0,
   }
 }
 
@@ -147,7 +147,7 @@ function splitWords(text) {
   return text
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .match(/[\\p{L}\\p{N}]+/gu) || []
+    .match(/[\p{L}\p{N}]+/gu) || []
 }
 
 export function convertCase(text, style = 'camel') {
@@ -164,11 +164,11 @@ export function convertCase(text, style = 'camel') {
 
 export function removeDuplicateLines(text) {
   const seen = new Set()
-  return text.split(/\\r\\n|\\r|\\n/).filter(line => {
+  return text.split(/\r\n|\r|\n/).filter(line => {
     if (seen.has(line)) return false
     seen.add(line)
     return true
-  }).join('\\n')
+  }).join('\n')
 }
 
 export function generateUuid() {

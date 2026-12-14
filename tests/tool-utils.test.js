@@ -48,7 +48,7 @@ test('distinguishes JSON types and handles equal structures', () => {
 })
 
 test('validates regex size, flags and duplicate flags before worker execution', () => {
-  assert.doesNotThrow(() => validateRegexInputs('\w+', 'gi', 'developer'))
+  assert.doesNotThrow(() => validateRegexInputs('\\w+', 'gi', 'developer'))
   assert.throws(() => validateRegexInputs('x'.repeat(501), '', ''), /too long/)
   assert.throws(() => validateRegexInputs('x', 'gg', ''), /non-duplicate/)
   assert.throws(() => validateRegexInputs('x', 'uv', ''), /cannot be used together/)
@@ -59,14 +59,14 @@ test('validates regex size, flags and duplicate flags before worker execution', 
 import { countText, convertCase, removeDuplicateLines, generateUuid } from '../src/utils.js'
 
 test('counts Unicode text, whitespace, words and lines accurately', () => {
-  assert.deepEqual(countText('Hello  world\\nDevKit 🚀'), {
+  assert.deepEqual(countText('Hello  world\nDevKit 🚀'), {
     words: 4,
-    characters: 20,
-    charactersWithoutWhitespace: 16,
+    characters: 21,
+    charactersWithoutWhitespace: 17,
     lines: 2,
   })
   assert.deepEqual(countText(''), { words: 0, characters: 0, charactersWithoutWhitespace: 0, lines: 0 })
-  assert.equal(countText('one\\r\\ntwo\\rthree').lines, 3)
+  assert.equal(countText('one\r\ntwo\rthree').lines, 3)
 })
 
 test('converts common developer naming cases including acronyms', () => {
@@ -81,8 +81,8 @@ test('converts common developer naming cases including acronyms', () => {
 })
 
 test('removes duplicate lines while preserving first occurrence and order', () => {
-  assert.equal(removeDuplicateLines('alpha\\nbeta\\nalpha\\ngamma\\nbeta'), 'alpha\\nbeta\\ngamma')
-  assert.equal(removeDuplicateLines('same\\r\\nsame\\r\\n'), 'same')
+  assert.equal(removeDuplicateLines('alpha\nbeta\nalpha\ngamma\nbeta'), 'alpha\nbeta\ngamma')
+  assert.equal(removeDuplicateLines('same\r\nsame\r\n'), 'same')
   assert.equal(removeDuplicateLines(''), '')
 })
 
